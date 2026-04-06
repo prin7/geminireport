@@ -8,7 +8,6 @@ from fastapi import FastAPI, APIRouter, HTTPException, Request, UploadFile, File
 from fastapi.responses import StreamingResponse
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
-from bson import ObjectId
 import os
 import logging
 import uuid
@@ -17,8 +16,10 @@ import jwt
 import io
 import csv
 import aiofiles
+import subprocess
+import asyncio
 from datetime import datetime, timezone, timedelta
-from pydantic import BaseModel, Field, ConfigDict
+from pydantic import BaseModel, Field
 from typing import List, Optional
 
 # MongoDB
@@ -31,6 +32,7 @@ os.makedirs(UPLOAD_DIR, exist_ok=True)
 
 JWT_SECRET = os.environ['JWT_SECRET']
 JWT_ALGORITHM = "HS256"
+EMERGENT_KEY = os.environ.get('EMERGENT_LLM_KEY', '')
 
 app = FastAPI()
 api_router = APIRouter(prefix="/api")
@@ -99,6 +101,9 @@ class ResponseCreate(BaseModel):
     response_type: str
     content: str
 
+class BulkResponseCreate(BaseModel):
+    responses: List[ResponseCreate]
+
 class BuddyFeedbackCreate(BaseModel):
     buddy_student_id: str
     video_screen_id: str
@@ -108,6 +113,76 @@ class BuddyFeedbackCreate(BaseModel):
     slider_curiosity: int
     text_feedback: str
 
+# --- AI Analysis helpers ---
+async def transcribe_video(filepath: str) -> str:
+    """Extract audio from video and transcribe using Whisper"""
+    try:
+        audio_path = filepath.rsplit(".", 1)[0] + ".mp3"
+        proc = await asyncio.create_subprocess_exec(
+            "ffmpeg", "-i", filepath, "-vn", "-acodec", "libmp3lame", "-q:a", "4", "-y", audio_path,
+            stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE
+        )
+        await proc.wait()
+        if not os.path.exists(audio_path) or os.path.getsize(audio_path) == 0:
+            return ""
+
+        from emergentintegrations.llm.openai import OpenAISpeechToText
+        stt = OpenAISpeechToText(api_key=EMERGENT_KEY)
+        with open(audio_path, "rb") as audio_file:
+            response = await stt.transcribe(
+                file=audio_file,
+                model="whisper-1",
+                response_format="json",
+                language="fr"
+            )
+        # Cleanup audio file
+        try:
+            os.remove(audio_path)
+        except Exception:
+            pass
+        return response.text if response else ""
+    except Exception as e:
+        logger.error(f"Transcription error: {e}")
+        return ""
+
+async def ai_evaluate_response(text: str, screen_id: str, theme: str) -> dict:
+    """Evaluate a student response using Gemini"""
+    if not text or not EMERGENT_KEY:
+        return {"tag": "", "comment": ""}
+    try:
+        from emergentintegrations.llm.chat import LlmChat, UserMessage
+        chat = LlmChat(
+            api_key=EMERGENT_KEY,
+            session_id=f"eval_{uuid.uuid4().hex[:8]}",
+            system_message="""Tu es une formatrice experte en marketing digital et e-commerce (certification CMDE).
+Tu évalues les réponses d'étudiants de Bachelor 3 qui préparent leur Grand Oral.
+
+Pour chaque réponse, tu dois renvoyer EXACTEMENT un JSON avec :
+- "tag": un des trois : "sur_la_bonne_piste", "partiel", "a_retravailler"
+- "comment": une phrase courte, bienveillante mais honnête, en français, qui aide l'étudiant à progresser.
+
+Critères :
+- "sur_la_bonne_piste" : la réponse montre une compréhension claire, avec au moins un exemple ou une application concrète.
+- "partiel" : l'idée est là mais reste vague, manque d'exemple concret ou de lien avec la pratique.
+- "a_retravailler" : la réponse est hors sujet, trop courte, ou ne montre pas de compréhension du concept.
+
+Réponds UNIQUEMENT avec le JSON, sans markdown, sans backticks."""
+        ).with_model("gemini", "gemini-3-flash-preview")
+
+        prompt = f"Thème : {theme}\nÉcran : {screen_id}\n\nRéponse de l'étudiant :\n\"{text}\""
+        msg = UserMessage(text=prompt)
+        response = await chat.send_message(msg)
+
+        import json
+        try:
+            result = json.loads(response.strip())
+            return {"tag": result.get("tag", ""), "comment": result.get("comment", "")}
+        except json.JSONDecodeError:
+            return {"tag": "partiel", "comment": response.strip()[:200]}
+    except Exception as e:
+        logger.error(f"AI evaluation error: {e}")
+        return {"tag": "", "comment": ""}
+
 # --- Auth routes ---
 @api_router.post("/auth/student-login")
 async def student_login(data: StudentLogin):
@@ -116,8 +191,7 @@ async def student_login(data: StudentLogin):
     existing = await db.students.find_one({"first_name": fn, "last_name": ln}, {"_id": 0})
     if existing:
         token = create_access_token(existing["id"], "student")
-        resp_data = {**existing, "token": token}
-        return resp_data
+        return {**existing, "token": token}
     student = {
         "id": str(uuid.uuid4()),
         "first_name": fn,
@@ -150,9 +224,6 @@ async def get_me(user: dict = Depends(get_current_user)):
 async def save_response(data: ResponseCreate, user: dict = Depends(get_current_user)):
     if user.get("role") != "student":
         raise HTTPException(status_code=403, detail="Students only")
-    existing = await db.responses.find_one(
-        {"student_id": user["id"], "screen_id": data.screen_id}, {"_id": 0}
-    )
     doc = {
         "student_id": user["id"],
         "student_name": f"{user['first_name']} {user['last_name']}",
@@ -164,6 +235,9 @@ async def save_response(data: ResponseCreate, user: dict = Depends(get_current_u
         "content": data.content,
         "timestamp": datetime.now(timezone.utc).isoformat()
     }
+    existing = await db.responses.find_one(
+        {"student_id": user["id"], "screen_id": data.screen_id}
+    )
     if existing:
         await db.responses.update_one(
             {"student_id": user["id"], "screen_id": data.screen_id},
@@ -172,8 +246,40 @@ async def save_response(data: ResponseCreate, user: dict = Depends(get_current_u
     else:
         doc["id"] = str(uuid.uuid4())
         await db.responses.insert_one(doc)
-        doc.pop("_id", None)
     return {"status": "saved", "screen_id": data.screen_id}
+
+@api_router.post("/responses/bulk")
+async def save_bulk_responses(data: BulkResponseCreate, user: dict = Depends(get_current_user)):
+    if user.get("role") != "student":
+        raise HTTPException(status_code=403, detail="Students only")
+    saved = []
+    for r in data.responses:
+        if not r.content.strip():
+            continue
+        doc = {
+            "student_id": user["id"],
+            "student_name": f"{user['first_name']} {user['last_name']}",
+            "group": user.get("group", ""),
+            "screen_id": r.screen_id,
+            "bloc": r.bloc,
+            "theme": r.theme,
+            "response_type": r.response_type,
+            "content": r.content,
+            "timestamp": datetime.now(timezone.utc).isoformat()
+        }
+        existing = await db.responses.find_one(
+            {"student_id": user["id"], "screen_id": r.screen_id}
+        )
+        if existing:
+            await db.responses.update_one(
+                {"student_id": user["id"], "screen_id": r.screen_id},
+                {"$set": doc}
+            )
+        else:
+            doc["id"] = str(uuid.uuid4())
+            await db.responses.insert_one(doc)
+        saved.append(r.screen_id)
+    return {"status": "saved", "screens": saved}
 
 @api_router.get("/responses/mine")
 async def get_my_responses(user: dict = Depends(get_current_user)):
@@ -184,6 +290,85 @@ async def get_my_responses(user: dict = Depends(get_current_user)):
 async def agree_rules(user: dict = Depends(get_current_user)):
     await db.students.update_one({"id": user["id"]}, {"$set": {"anti_chatgpt_agreed": True}})
     return {"status": "agreed"}
+
+# --- AI Analysis routes ---
+@api_router.post("/ai/evaluate")
+async def ai_evaluate(data: ResponseCreate, user: dict = Depends(get_current_user)):
+    """Evaluate a text response using AI"""
+    result = await ai_evaluate_response(data.content, data.screen_id, data.theme)
+    # Store AI evaluation
+    if result["tag"]:
+        await db.ai_evaluations.update_one(
+            {"student_id": user["id"], "screen_id": data.screen_id},
+            {"$set": {
+                "student_id": user["id"],
+                "screen_id": data.screen_id,
+                "tag": result["tag"],
+                "comment": result["comment"],
+                "timestamp": datetime.now(timezone.utc).isoformat()
+            }},
+            upsert=True
+        )
+    return result
+
+@api_router.get("/ai/evaluations/mine")
+async def get_my_evaluations(user: dict = Depends(get_current_user)):
+    evals = await db.ai_evaluations.find({"student_id": user["id"]}, {"_id": 0}).to_list(1000)
+    return evals
+
+@api_router.get("/ai/evaluations")
+async def admin_get_evaluations(
+    student_id: Optional[str] = None,
+    user: dict = Depends(require_admin)
+):
+    query = {}
+    if student_id:
+        query["student_id"] = student_id
+    evals = await db.ai_evaluations.find(query, {"_id": 0}).to_list(5000)
+    return evals
+
+@api_router.post("/ai/transcribe/{screen_id}")
+async def transcribe_video_endpoint(screen_id: str, user: dict = Depends(get_current_user)):
+    """Transcribe a previously uploaded video"""
+    response = await db.responses.find_one(
+        {"student_id": user["id"], "screen_id": screen_id, "response_type": "video"},
+        {"_id": 0}
+    )
+    if not response:
+        raise HTTPException(status_code=404, detail="Video not found")
+    video_url = response["content"]
+    filename = video_url.split("/")[-1]
+    filepath = os.path.join(UPLOAD_DIR, filename)
+    if not os.path.exists(filepath):
+        raise HTTPException(status_code=404, detail="Video file not found on disk")
+    transcript = await transcribe_video(filepath)
+    if transcript:
+        await db.transcriptions.update_one(
+            {"student_id": user["id"], "screen_id": screen_id},
+            {"$set": {
+                "student_id": user["id"],
+                "screen_id": screen_id,
+                "transcript": transcript,
+                "timestamp": datetime.now(timezone.utc).isoformat()
+            }},
+            upsert=True
+        )
+        # Also run AI evaluation on transcript
+        eval_result = await ai_evaluate_response(transcript, screen_id, response.get("theme", ""))
+        if eval_result["tag"]:
+            await db.ai_evaluations.update_one(
+                {"student_id": user["id"], "screen_id": screen_id},
+                {"$set": {
+                    "student_id": user["id"],
+                    "screen_id": screen_id,
+                    "tag": eval_result["tag"],
+                    "comment": eval_result["comment"],
+                    "source": "video_transcript",
+                    "timestamp": datetime.now(timezone.utc).isoformat()
+                }},
+                upsert=True
+            )
+    return {"transcript": transcript, "evaluation": eval_result if transcript else None}
 
 # --- Video upload ---
 @api_router.post("/videos/upload")
@@ -257,23 +442,30 @@ async def admin_get_students(user: dict = Depends(require_admin)):
         responses = await db.responses.find({"student_id": s["id"]}, {"_id": 0}).to_list(1000)
         s["response_count"] = len(responses)
         screen_ids = {r["screen_id"] for r in responses}
-        total_screens = 25
-        s["progress"] = round(len(screen_ids) / total_screens * 100)
+        total_screens = 30
+        s["progress"] = min(round(len(screen_ids) / total_screens * 100), 100)
         s["responses_by_bloc"] = {}
         for r in responses:
             bloc = r.get("bloc", 0)
             if bloc not in s["responses_by_bloc"]:
                 s["responses_by_bloc"][bloc] = 0
             s["responses_by_bloc"][bloc] += 1
-        # Compute axis scores
         axis_scores = {"strategy": [], "campaign": [], "pilotage": [], "oral": []}
         for r in responses:
             theme = r.get("theme", "")
-            if r.get("response_type") == "slider":
+            if r.get("response_type") in ["slider", "choice_slider", "slider_text"]:
                 try:
-                    val = int(r["content"])
+                    import json as json_mod
+                    parsed = json_mod.loads(r["content"])
+                    if isinstance(parsed, dict) and "slider" in parsed:
+                        val = int(parsed["slider"])
+                    else:
+                        val = int(r["content"])
                 except (ValueError, TypeError):
-                    continue
+                    try:
+                        val = int(r["content"])
+                    except (ValueError, TypeError):
+                        continue
                 if theme in ["Recommandation stratégique", "Persona", "Parcours client"]:
                     axis_scores["strategy"].append(val)
                 elif theme in ["Campagne 360", "UX/UI"]:
@@ -287,6 +479,9 @@ async def admin_get_students(user: dict = Depends(require_admin)):
             k: round(sum(v) / len(v), 1) if v else 0
             for k, v in axis_scores.items()
         }
+        # AI evaluations
+        ai_evals = await db.ai_evaluations.find({"student_id": s["id"]}, {"_id": 0}).to_list(100)
+        s["ai_evaluations"] = ai_evals
     return students
 
 @api_router.get("/admin/responses")
@@ -314,16 +509,31 @@ async def admin_get_buddy_feedbacks(user: dict = Depends(require_admin)):
     feedbacks = await db.buddy_feedbacks.find({}, {"_id": 0}).to_list(1000)
     return feedbacks
 
+@api_router.get("/admin/transcriptions")
+async def admin_get_transcriptions(
+    student_id: Optional[str] = None,
+    user: dict = Depends(require_admin)
+):
+    query = {}
+    if student_id:
+        query["student_id"] = student_id
+    transcriptions = await db.transcriptions.find(query, {"_id": 0}).to_list(1000)
+    return transcriptions
+
 @api_router.get("/admin/export/csv")
 async def admin_export_csv(user: dict = Depends(require_admin)):
     responses = await db.responses.find({}, {"_id": 0}).to_list(10000)
+    ai_evals = await db.ai_evaluations.find({}, {"_id": 0}).to_list(10000)
+    eval_map = {(e["student_id"], e["screen_id"]): e for e in ai_evals}
+
     output = io.StringIO()
     writer = csv.DictWriter(output, fieldnames=[
         "student_id", "student_name", "group", "screen_id", "bloc", "theme",
-        "response_type", "content", "timestamp"
+        "response_type", "content", "ai_tag", "ai_comment", "timestamp"
     ])
     writer.writeheader()
     for r in responses:
+        ev = eval_map.get((r.get("student_id", ""), r.get("screen_id", "")), {})
         writer.writerow({
             "student_id": r.get("student_id", ""),
             "student_name": r.get("student_name", ""),
@@ -333,6 +543,8 @@ async def admin_export_csv(user: dict = Depends(require_admin)):
             "theme": r.get("theme", ""),
             "response_type": r.get("response_type", ""),
             "content": r.get("content", ""),
+            "ai_tag": ev.get("tag", ""),
+            "ai_comment": ev.get("comment", ""),
             "timestamp": r.get("timestamp", "")
         })
     output.seek(0)
@@ -347,11 +559,7 @@ async def admin_export_csv(user: dict = Depends(require_admin)):
 async def root():
     return {"message": "CMDE E-Learning API"}
 
-# Include router
 app.include_router(api_router)
-
-# Static files for videos
-from fastapi.staticfiles import StaticFiles
 
 app.add_middleware(
     CORSMiddleware,
@@ -368,6 +576,8 @@ async def startup():
     await db.admins.create_index("email", unique=True)
     await db.responses.create_index([("student_id", 1), ("screen_id", 1)])
     await db.buddy_feedbacks.create_index("buddy_student_id")
+    await db.ai_evaluations.create_index([("student_id", 1), ("screen_id", 1)])
+    await db.transcriptions.create_index([("student_id", 1), ("screen_id", 1)])
 
     admin_email = os.environ.get("ADMIN_EMAIL", "princia@cmde.fr")
     admin_password = os.environ.get("ADMIN_PASSWORD", "Princia2026!")

@@ -235,6 +235,73 @@ class CMDEAPITester:
         )
         return success
 
+    def test_bulk_responses(self):
+        """Test bulk save responses endpoint"""
+        if not self.student_token:
+            return False
+        
+        success, response = self.run_test(
+            "Bulk Save Responses",
+            "POST",
+            "responses/bulk",
+            200,
+            data={
+                "responses": [
+                    {
+                        "screen_id": "TEST_SCREEN_1",
+                        "bloc": 1,
+                        "theme": "Test Theme",
+                        "response_type": "text",
+                        "content": "First test response"
+                    },
+                    {
+                        "screen_id": "TEST_SCREEN_2",
+                        "bloc": 2,
+                        "theme": "Test Theme 2",
+                        "response_type": "slider",
+                        "content": "3"
+                    }
+                ]
+            },
+            headers={"Authorization": f"Bearer {self.student_token}"}
+        )
+        return success
+
+    def test_ai_evaluate(self):
+        """Test AI evaluation endpoint"""
+        if not self.student_token:
+            return False
+        
+        success, response = self.run_test(
+            "AI Evaluate Response",
+            "POST",
+            "ai/evaluate",
+            200,
+            data={
+                "screen_id": "TEST_AI_SCREEN",
+                "bloc": 1,
+                "theme": "Test Theme",
+                "response_type": "text",
+                "content": "This is a test response for AI evaluation"
+            },
+            headers={"Authorization": f"Bearer {self.student_token}"}
+        )
+        return success
+
+    def test_get_my_evaluations(self):
+        """Test getting AI evaluations"""
+        if not self.student_token:
+            return False
+        
+        success, response = self.run_test(
+            "Get My AI Evaluations",
+            "GET",
+            "ai/evaluations/mine",
+            200,
+            headers={"Authorization": f"Bearer {self.student_token}"}
+        )
+        return success
+
 def main():
     print("🚀 Starting CMDE E-Learning API Tests")
     print("=" * 50)
@@ -268,6 +335,12 @@ def main():
     tester.test_save_response()
     tester.test_get_my_responses()
     tester.test_buddy_students()
+    
+    # Test new endpoints
+    print("\n🤖 Testing New API Endpoints...")
+    tester.test_bulk_responses()
+    tester.test_ai_evaluate()
+    tester.test_get_my_evaluations()
     
     # Test admin functionality
     print("\n📊 Testing Admin Functionality...")

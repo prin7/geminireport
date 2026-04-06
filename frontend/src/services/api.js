@@ -24,6 +24,7 @@ export const getMe = () => api.get("/auth/me");
 
 // Responses
 export const saveResponse = (data) => api.post("/responses", data);
+export const saveBulkResponses = (responses) => api.post("/responses/bulk", { responses });
 export const getMyResponses = () => api.get("/responses/mine");
 export const agreeRules = () => api.post("/responses/agree-rules");
 
@@ -36,6 +37,11 @@ export const uploadVideo = (screenId, file) => {
   });
 };
 
+// AI
+export const aiEvaluate = (data) => api.post("/ai/evaluate", data);
+export const getMyEvaluations = () => api.get("/ai/evaluations/mine");
+export const transcribeVideo = (screenId) => api.post(`/ai/transcribe/${screenId}`);
+
 // Buddy
 export const getStudentsForBuddy = () => api.get("/buddy/students");
 export const saveBuddyFeedback = (data) => api.post("/buddy/feedback", data);
@@ -45,6 +51,7 @@ export const getBuddyFeedback = (studentId) => api.get(`/buddy/feedback/${studen
 export const adminGetStudents = () => api.get("/admin/students");
 export const adminGetResponses = (params) => api.get("/admin/responses", { params });
 export const adminGetBuddyFeedbacks = () => api.get("/admin/buddy-feedbacks");
+export const adminGetTranscriptions = (params) => api.get("/admin/transcriptions", { params });
 export const adminExportCSV = () =>
   api.get("/admin/export/csv", { responseType: "blob" });
 
