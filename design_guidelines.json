@@ -1,0 +1,146 @@
+{
+  "project_domain": "Self-Assessment E-Learning Module (CMDE Certification)",
+  "theme": "light",
+  "archetype": "3-6 Hybrid (Pastel & Soft Base + Vibrant Accents)",
+  "vibe_and_tone": "Épuré, moderne, un peu vif (Clean, Modern, slightly Vivid). Friendly tone using 'tutoiement' (Tu) for Bachelor 3 students. Anti-AI rules strictly enforced via UI checkboxes.",
+  "colors": {
+    "background": {
+      "page": "#F8FAFC",
+      "card": "#FFFFFF",
+      "glass": "rgba(255, 255, 255, 0.8)",
+      "overlay": "rgba(15, 23, 42, 0.5)"
+    },
+    "primary": {
+      "DEFAULT": "#4F46E5",
+      "hover": "#4338CA",
+      "foreground": "#FFFFFF",
+      "description": "Vivid Electric Indigo for main actions, active states, and focus rings."
+    },
+    "secondary": {
+      "DEFAULT": "#FF6B6B",
+      "hover": "#FA5252",
+      "foreground": "#FFFFFF",
+      "description": "Vivid Coral for secondary actions, emphasis, and radar chart overlap."
+    },
+    "accent": {
+      "DEFAULT": "#FBBF24",
+      "hover": "#F59E0B",
+      "foreground": "#0F172A",
+      "description": "Sunny Yellow for highlights, tips, or warning."
+    },
+    "success": {
+      "DEFAULT": "#10B981",
+      "foreground": "#FFFFFF",
+      "description": "Mint Green for completed milestones and successful saves."
+    },
+    "neutral": {
+      "50": "#F8FAFC",
+      "100": "#F1F5F9",
+      "200": "#E2E8F0",
+      "300": "#CBD5E1",
+      "400": "#94A3B8",
+      "500": "#64748B",
+      "600": "#475569",
+      "700": "#334155",
+      "800": "#1E293B",
+      "900": "#0F172A"
+    },
+    "text": {
+      "heading": "#0F172A",
+      "body": "#334155",
+      "muted": "#64748B"
+    },
+    "border": {
+      "default": "#E2E8F0",
+      "focus": "#4F46E5"
+    }
+  },
+  "typography": {
+    "imports": "@import url('https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap');",
+    "font_families": {
+      "headings": "'Outfit', sans-serif",
+      "body": "'Plus Jakarta Sans', sans-serif"
+    },
+    "scale": {
+      "h1": "text-4xl md:text-5xl lg:text-6xl font-extrabold tracking-tight text-neutral-900",
+      "h2": "text-3xl md:text-4xl font-bold tracking-tight text-neutral-900",
+      "h3": "text-2xl md:text-3xl font-semibold text-neutral-800",
+      "h4": "text-xl font-semibold text-neutral-800",
+      "body_lg": "text-lg md:text-xl text-neutral-700 leading-relaxed",
+      "body": "text-base text-neutral-600 leading-relaxed",
+      "body_sm": "text-sm text-neutral-500",
+      "overline": "text-xs font-bold uppercase tracking-[0.2em] text-primary"
+    }
+  },
+  "layout_and_spacing": {
+    "general": "Generous spacing. Use p-8 or p-12 for containers. Let the interface breathe.",
+    "student_space": {
+      "strategy": "Focus Mode. Center-aligned main column. Max width 3xl (max-w-3xl mx-auto). ONLY ONE ACTION per screen to reduce cognitive load.",
+      "progress_bar": "Fixed at the top or bottom. Chunky height (h-3), rounded-full, with visible dots/milestones for the 5 blocs."
+    },
+    "admin_space": {
+      "strategy": "Bento Grid System. grid-cols-1 md:grid-cols-12 gap-6. Stretch items.",
+      "layout_example": "Sidebar (col-span-3) + Main Content (col-span-9). Inside main content: KPI cards (col-span-3 each), Data Table (col-span-12)."
+    },
+    "border_radius": {
+      "buttons": "rounded-full",
+      "cards": "rounded-2xl",
+      "inputs": "rounded-xl"
+    }
+  },
+  "surfaces_and_shadows": {
+    "card_default": "bg-white border border-slate-200 shadow-sm",
+    "card_interactive": "bg-white border border-slate-200 shadow-sm hover:shadow-lg hover:-translate-y-1 hover:border-slate-300 transition-all duration-300",
+    "glass_panel": "bg-white/80 backdrop-blur-xl border border-white/20 shadow-sm",
+    "input_field": "bg-slate-50 border border-slate-200 focus:bg-white focus:ring-2 focus:ring-primary focus:border-transparent transition-all"
+  },
+  "components_instructions": {
+    "buttons": "Use Shadcn UI Button. Apply rounded-full. Primary: bg-primary text-white. Secondary: bg-secondary text-white. Outline: border-slate-200 text-slate-700 hover:bg-slate-50. Pad generously (px-8 py-6 for main actions).",
+    "sliders": "Use Shadcn UI Slider. Increase thumb size (h-6 w-6). Track color should be vivid primary. Add explicit numeric or text labels below.",
+    "inputs": "Use Shadcn UI Input/Textarea. For textareas (280-300 limit), add a character counter at the bottom right. Disable input or turn text red if limit exceeded.",
+    "video_recording": "Large dedicated card. Centered red record button. Prominent 60s countdown timer using monospace font. Show camera preview clearly.",
+    "radar_chart": "Use Recharts (RadarChart component). Axis lines in slate-200. Fill areas with primary (Indigo, 30% opacity) and secondary (Coral, 30% opacity) colors with solid 2px borders.",
+    "checkbox": "Anti-ChatGPT rules checkbox must be large, accompanied by a warning icon (lucide-react AlertTriangle) in vivid Coral/Destructive color.",
+    "data_table": "Admin dashboard list. Use Shadcn Table. Hover effects on rows. Rounded corners on the table wrapper (overflow-hidden)."
+  },
+  "motion_and_interactions": {
+    "page_transitions": "Framer Motion: fade in and slide up (initial={opacity:0, y:20} animate={opacity:1, y:0} transition={duration:0.4, ease:'easeOut'}).",
+    "hover_states": "Interactive elements must lift (-translate-y-0.5) and increase shadow slightly.",
+    "micro_interactions": "Progress bar fill must animate smoothly when advancing steps."
+  },
+  "icons": {
+    "library": "lucide-react",
+    "style": "Clean, line icons, stroke-width: 2. Sizes: 24px for general, 16px for inline."
+  },
+  "media": {
+    "image_urls": {
+      "login_student_bg": {
+        "url": "https://images.unsplash.com/photo-1758270705140-4e39219d4bba?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjAzNDR8MHwxfHNlYXJjaHwzfHxoYXBweSUyMHVuaXZlcnNpdHklMjBtYXJrZXRpbmclMjBzdHVkZW50c3xlbnwwfHx8fDE3NzU0OTk1NTJ8MA&ixlib=rb-4.1.0&q=85",
+        "description": "Happy university students in lecture hall. Perfect for the split-screen login page for students."
+      },
+      "welcome_hero_human": {
+        "url": "https://images.unsplash.com/photo-1752650143711-aefa73efc405?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjAzNDR8MHwxfHNlYXJjaHwyfHxoYXBweSUyMHVuaXZlcnNpdHklMjBtYXJrZXRpbmclMjBzdHVkZW50c3xlbnwwfHx8fDE3NzU0OTk1NTJ8MA&ixlib=rb-4.1.0&q=85",
+        "description": "Students posing outside. Good for the welcome/rules screen header."
+      },
+      "abstract_vivid_bg": {
+        "url": "https://images.unsplash.com/photo-1557683316-973673baf926?auto=format&fit=crop&q=80&w=2000",
+        "description": "Vivid gradient background for abstract accents or login page for admin (Princia)."
+      }
+    }
+  },
+  "testing": {
+    "requirements": "ALL interactive elements must have a 'data-testid' attribute (e.g., data-testid='student-login-btn', data-testid='video-record-start')."
+  },
+  "instructions_to_main_agent": [
+    "Strictly follow the 'One screen = one action' rule for the student workflow. The UI must paginate or step through actions seamlessly.",
+    "Inject the Google Fonts (@import) into index.css.",
+    "Tone is 'tutoiement' (e.g., 'Prêt à commencer ?', 'Enregistre ta vidéo').",
+    "For the admin login, use 'Princia' as the context name. Standard password input required.",
+    "Implement the 5 blocs: 1. Welcome/Rules, 2. Strategy/Persona, 3. Campaign 360/UX-UI, 4. Buddy-Buddy feedback, 5. KPIs/Tools/RSE.",
+    "Radar Chart must be the final Synthesis screen for the student.",
+    "The admin dashboard must include filters by bloc, theme, and type, plus a CSV export button.",
+    "Ensure the video recording UI restricts to 60s and text inputs to 280-300 characters.",
+    "Do NOT use placeholder text or dummy images. Use the exact URLs provided in this JSON.",
+    "Ensure color contrast meets accessibility standards, especially for the vivid colors."
+  ]
+}
