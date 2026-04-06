@@ -329,14 +329,13 @@ export default function AdminPage() {
                         </div>
                         <p className="text-xs font-medium text-heading mb-1">{screenData?.title || r.screen_id}</p>
                         {r.response_type === "video" ? (
-                          <a
-                            href={r.content.startsWith("http") ? r.content : `${process.env.REACT_APP_BACKEND_URL}${r.content}`}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="text-xs text-primary hover:underline flex items-center gap-1"
-                          >
-                            <Video className="w-3 h-3" /> Voir la vidéo
-                          </a>
+                          <div className="rounded-lg overflow-hidden bg-black mt-1.5">
+                            <video
+                              src={r.content.startsWith("http") ? r.content : `${process.env.REACT_APP_BACKEND_URL}${r.content}`}
+                              controls
+                              className="w-full max-h-[160px]"
+                            />
+                          </div>
                         ) : (
                           <p className="text-xs text-body bg-slate-50 p-2 rounded-lg line-clamp-2">{r.content}</p>
                         )}
