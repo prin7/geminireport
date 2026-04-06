@@ -1,5 +1,6 @@
-import React, { createContext, useContext, useState, useEffect } from "react";
+import React, { createContext, useContext, useState, useEffect, useCallback } from "react";
 import { getMe } from "@/services/api";
+import { getToken, setToken, removeToken } from "@/services/tokenStorage";
 
 const AuthContext = createContext(null);
 
@@ -8,12 +9,12 @@ export function AuthProvider({ children }) {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const token = localStorage.getItem("cmde_token");
+    const token = getToken();
     if (token) {
       getMe()
         .then((res) => setUser(res.data))
         .catch(() => {
-          localStorage.removeItem("cmde_token");
+          removeToken();
           setUser(null);
         })
         .finally(() => setLoading(false));
@@ -22,15 +23,15 @@ export function AuthProvider({ children }) {
     }
   }, []);
 
-  const login = (userData, token) => {
-    localStorage.setItem("cmde_token", token);
+  const login = useCallback((userData, token) => {
+    setToken(token);
     setUser(userData);
-  };
+  }, []);
 
-  const logout = () => {
-    localStorage.removeItem("cmde_token");
+  const logout = useCallback(() => {
+    removeToken();
     setUser(null);
-  };
+  }, []);
 
   return (
     <AuthContext.Provider value={{ user, loading, login, logout }}>

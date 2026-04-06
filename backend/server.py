@@ -348,6 +348,7 @@ async def transcribe_video_endpoint(screen_id: str, user: dict = Depends(get_cur
     if not os.path.exists(filepath):
         raise HTTPException(status_code=404, detail="Video file not found on disk")
     transcript = await transcribe_video(filepath)
+    eval_result = None
     if transcript:
         await db.transcriptions.update_one(
             {"student_id": user["id"], "screen_id": screen_id},

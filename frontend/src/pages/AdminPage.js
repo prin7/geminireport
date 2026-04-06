@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useMemo, useCallback } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { adminGetStudents, adminGetResponses, adminExportCSV, adminGetBuddyFeedbacks, generateStudentSummary, getStudentSummary, getAllSummaries } from "@/services/api";
 import { BLOCS, THEMES, SCREENS } from "@/data/screens";
@@ -36,11 +36,7 @@ export default function AdminPage() {
   const [detailView, setDetailView] = useState(null); // student detail
   const [showFilters, setShowFilters] = useState(false);
 
-  useEffect(() => {
-    loadData();
-  }, []);
-
-  const loadData = async () => {
+  const loadData = useCallback(async () => {
     setLoading(true);
     try {
       const [studRes, respRes, buddyRes] = await Promise.all([
@@ -52,11 +48,15 @@ export default function AdminPage() {
       setResponses(respRes.data);
       setBuddyFeedbacks(buddyRes.data);
     } catch (e) {
-      console.error(e);
+      if (process.env.NODE_ENV === "development") console.error("Admin loadData error:", e);
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
+
+  useEffect(() => {
+    loadData();
+  }, [loadData]);
 
   const filteredStudents = useMemo(() => {
     return students.filter((s) => {
@@ -85,7 +85,7 @@ export default function AdminPage() {
       a.click();
       window.URL.revokeObjectURL(url);
     } catch (e) {
-      console.error(e);
+      if (process.env.NODE_ENV === "development") console.error("CSV export error:", e);
     }
   };
 
@@ -318,7 +318,7 @@ export default function AdminPage() {
                   filteredResponses.map((r, i) => {
                     const screenData = SCREENS.find((s) => s.id === r.screen_id);
                     return (
-                      <div key={i} className="p-4 border-b border-slate-50 hover:bg-slate-50/50">
+                      <div key={`resp-${r.student_id}-${r.screen_id}-${i}`} className="p-4 border-b border-slate-50 hover:bg-slate-50/50">
                         <div className="flex items-center gap-2 mb-1.5 flex-wrap">
                           <span className="text-xs font-semibold text-body">{r.student_name}</span>
                           <span className="text-xs px-2 py-0.5 rounded-full bg-slate-100 text-muted">Bloc {r.bloc}</span>
@@ -380,7 +380,7 @@ function StudentDetailView({ studentId, students, responses, buddyFeedbacks, onB
         setSummaryDate(res.data.generated_at);
       }
     } catch (e) {
-      console.error(e);
+      if (process.env.NODE_ENV === "development") console.error("Generate summary error:", e);
     } finally {
       setGenerating(false);
     }
@@ -473,7 +473,7 @@ function StudentDetailView({ studentId, students, responses, buddyFeedbacks, onB
                   </p>
                   <ul className="space-y-1.5">
                     {summary.points_forts.map((p, i) => (
-                      <li key={i} className="text-sm text-slate-700 flex items-start gap-2">
+                      <li key={`fort-${i}`} className="text-sm text-slate-700 flex items-start gap-2">
                         <Star className="w-3.5 h-3.5 text-emerald-400 shrink-0 mt-0.5" />
                         {p}
                       </li>
@@ -490,7 +490,7 @@ function StudentDetailView({ studentId, students, responses, buddyFeedbacks, onB
                   </p>
                   <ul className="space-y-1.5">
                     {summary.axes_fragiles.map((a, i) => (
-                      <li key={i} className="text-sm text-slate-700 flex items-start gap-2">
+                      <li key={`fragile-${i}`} className="text-sm text-slate-700 flex items-start gap-2">
                         <TrendingUp className="w-3.5 h-3.5 text-amber-400 shrink-0 mt-0.5" />
                         {a}
                       </li>
@@ -548,7 +548,7 @@ function StudentDetailView({ studentId, students, responses, buddyFeedbacks, onB
             {studentResponses.map((r, i) => {
               const screenData = SCREENS.find(s => s.id === r.screen_id);
               return (
-                <div key={i} className="border border-slate-100 rounded-xl p-4">
+                <div key={`detail-${r.screen_id}-${i}`} className="border border-slate-100 rounded-xl p-4">
                   <div className="flex items-center gap-2 mb-2">
                     <span className="text-xs px-2 py-0.5 rounded-full bg-slate-100 text-muted font-medium">Bloc {r.bloc}</span>
                     <span className="text-xs text-muted">{r.theme}</span>

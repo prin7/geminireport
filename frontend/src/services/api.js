@@ -1,4 +1,5 @@
 import axios from "axios";
+import { getToken } from "@/services/tokenStorage";
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 
@@ -8,7 +9,7 @@ const api = axios.create({
 });
 
 api.interceptors.request.use((config) => {
-  const token = localStorage.getItem("cmde_token");
+  const token = getToken();
   if (token) config.headers.Authorization = `Bearer ${token}`;
   return config;
 });

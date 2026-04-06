@@ -79,11 +79,13 @@ export default function StudentPage() {
             if (evalRes.data?.tag) {
               setAiEvals(prev => ({ ...prev, [screenId]: evalRes.data }));
             }
-          } catch (e) { /* AI eval is optional */ }
+          } catch (e) {
+            if (process.env.NODE_ENV === "development") console.error("AI eval optional:", e);
+          }
         }
       }
     } catch (e) {
-      console.error("Bulk save error:", e);
+      if (process.env.NODE_ENV === "development") console.error("Bulk save error:", e);
     } finally {
       setSaving(false);
     }
@@ -113,10 +115,12 @@ export default function StudentPage() {
           if (evalRes.data?.tag) {
             setAiEvals(prev => ({ ...prev, [screenId]: evalRes.data }));
           }
-        } catch (e) { /* optional */ }
+        } catch (e) {
+          if (process.env.NODE_ENV === "development") console.error("AI eval optional:", e);
+        }
       }
     } catch (e) {
-      console.error("Save error:", e);
+      if (process.env.NODE_ENV === "development") console.error("Save error:", e);
     } finally {
       setSaving(false);
     }
@@ -177,7 +181,7 @@ export default function StudentPage() {
               </h1>
               <div className="mt-4 space-y-2 max-w-lg mx-auto">
                 {screen.content.map((text, i) => (
-                  <p key={i} className="text-base text-slate-600 leading-relaxed">{text}</p>
+                  <p key={`welcome-${i}`} className="text-base text-slate-600 leading-relaxed">{text}</p>
                 ))}
               </div>
             </div>
@@ -276,7 +280,7 @@ export default function StudentPage() {
               <h2 className="font-heading text-xl md:text-2xl font-bold text-heading">{screen.title}</h2>
             </div>
             {screen.content.map((text, i) => (
-              <p key={i} className="text-body leading-relaxed mb-2">{text}</p>
+              <p key={`transition-${i}`} className="text-body leading-relaxed mb-2">{text}</p>
             ))}
           </div>
         ) : (
@@ -285,7 +289,7 @@ export default function StudentPage() {
               {screen.title}
             </h2>
             {screen.content.map((text, i) => (
-              <p key={i} className="text-body leading-relaxed mb-2">{text}</p>
+              <p key={`content-${i}`} className="text-body leading-relaxed mb-2">{text}</p>
             ))}
             {screen.milestoneHint && (
               <div className="flex items-center gap-2 text-sm bg-amber-50 text-amber-800 px-4 py-2.5 rounded-xl mt-4 border border-amber-200">
@@ -431,7 +435,7 @@ function ChoiceSliderScreen({ screen, saved, onPending, saving }) {
     if (choice) {
       onPending(screen.id, screen.bloc, screen.theme, "choice_slider", JSON.stringify({ choice, slider }));
     }
-  }, [choice, slider]);
+  }, [choice, slider, onPending, screen.id, screen.bloc, screen.theme]);
 
   return (
     <div className="space-y-6">
@@ -477,7 +481,7 @@ function MultiSliderScreen({ screen, saved, onPending }) {
 
   useEffect(() => {
     if (touched) onPending(screen.id, screen.bloc, screen.theme, "slider", JSON.stringify(values));
-  }, [values, touched]);
+  }, [values, touched, onPending, screen.id, screen.bloc, screen.theme]);
 
   const avgVal = Math.round(Object.values(values).reduce((a, b) => a + b, 0) / Object.values(values).length);
 
@@ -512,7 +516,7 @@ function MultiChoiceQuizScreen({ screen, saved, onPending }) {
           <div className="space-y-2">
             {q.choices.map((c, ci) => (
               <button
-                key={ci}
+                key={`${q.key}-${ci}`}
                 data-testid={`quiz-${q.key}-${ci}`}
                 onClick={() => setAnswers(prev => ({ ...prev, [q.key]: c }))}
                 className={`w-full text-left px-5 py-3.5 rounded-xl border-2 transition-all text-sm leading-relaxed ${
@@ -543,7 +547,7 @@ function TextScreen({ screen, saved, onPending }) {
 
   useEffect(() => {
     if (text.trim()) onPending(screen.id, screen.bloc, screen.theme, "text", text);
-  }, [text]);
+  }, [text, onPending, screen.id, screen.bloc, screen.theme]);
 
   return (
     <div className="space-y-4">
@@ -566,7 +570,7 @@ function MultiTextScreen({ screen, saved, onPending }) {
   useEffect(() => {
     const hasContent = Object.values(values).some(v => v.trim());
     if (hasContent) onPending(screen.id, screen.bloc, screen.theme, "text", JSON.stringify(values));
-  }, [values]);
+  }, [values, onPending, screen.id, screen.bloc, screen.theme]);
 
   return (
     <div className="space-y-5">
@@ -595,7 +599,7 @@ function KpiExerciseScreen({ screen, saved, onPending }) {
   useEffect(() => {
     const hasContent = Object.values(values).some(v => v.trim());
     if (hasContent) onPending(screen.id, screen.bloc, screen.theme, "text", JSON.stringify(values));
-  }, [values]);
+  }, [values, onPending, screen.id, screen.bloc, screen.theme]);
 
   return (
     <div className="space-y-5">
@@ -605,15 +609,15 @@ function KpiExerciseScreen({ screen, saved, onPending }) {
           <thead>
             <tr className="bg-slate-50">
               {screen.tableData.headers.map((h, i) => (
-                <th key={i} className="px-4 py-3 text-left font-semibold text-heading border-b border-slate-200">{h}</th>
+                <th key={`header-${i}`} className="px-4 py-3 text-left font-semibold text-heading border-b border-slate-200">{h}</th>
               ))}
             </tr>
           </thead>
           <tbody>
             {screen.tableData.rows.map((row, ri) => (
-              <tr key={ri} className="border-b border-slate-100 last:border-0">
+              <tr key={`row-${ri}`} className="border-b border-slate-100 last:border-0">
                 {row.map((cell, ci) => (
-                  <td key={ci} className={`px-4 py-2.5 ${ci === 0 ? "font-medium text-heading" : "text-slate-600"}`}>{cell}</td>
+                  <td key={`cell-${ri}-${ci}`} className={`px-4 py-2.5 ${ci === 0 ? "font-medium text-heading" : "text-slate-600"}`}>{cell}</td>
                 ))}
               </tr>
             ))}
@@ -661,7 +665,7 @@ function SliderTextScreen({ screen, saved, onPending }) {
     if (touched || text.trim()) {
       onPending(screen.id, screen.bloc, screen.theme, "slider_text", JSON.stringify({ slider, text }));
     }
-  }, [slider, text, touched]);
+  }, [slider, text, touched, onPending, screen.id, screen.bloc, screen.theme]);
 
   return (
     <div className="space-y-6">
@@ -728,14 +732,16 @@ function BuddyFeedbackScreen({ screen, buddyStudents, onSave, saving, userId }) 
       });
       onSave(screen.id, screen.bloc, screen.theme, "buddy", JSON.stringify({ buddy: selectedBuddy, sliders, text }));
       setSubmitted(true);
-    } catch (e) { console.error(e); }
+    } catch (e) {
+      if (process.env.NODE_ENV === "development") console.error("Buddy feedback error:", e);
+    }
   };
 
   if (submitted) return (
     <div className="text-center py-6">
       <CheckCircle2 className="w-12 h-12 text-emerald-500 mx-auto mb-3" />
       <p className="font-heading font-semibold text-heading">Feedback envoyé !</p>
-      <p className="text-sm text-muted mt-1">Ton buddy le verra dans son espace.</p>
+      <p className="text-sm text-muted mt-1">Votre buddy le verra dans son espace.</p>
     </div>
   );
 
