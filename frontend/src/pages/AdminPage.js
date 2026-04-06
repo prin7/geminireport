@@ -1,13 +1,14 @@
 import React, { useState, useEffect, useMemo } from "react";
 import { useAuth } from "@/contexts/AuthContext";
-import { adminGetStudents, adminGetResponses, adminExportCSV, adminGetBuddyFeedbacks } from "@/services/api";
+import { adminGetStudents, adminGetResponses, adminExportCSV, adminGetBuddyFeedbacks, generateStudentSummary, getStudentSummary, getAllSummaries } from "@/services/api";
 import { BLOCS, THEMES, SCREENS } from "@/data/screens";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
 import {
   LogOut, Download, Users, BarChart3, Search, Filter, ChevronDown,
-  ChevronRight, Video, FileText, Sliders, MessageSquare, Eye, X
+  ChevronRight, Video, FileText, Sliders, MessageSquare, Eye, X,
+  Sparkles, Loader2, Target, TrendingUp, AlertTriangle, CheckCircle2, Star
 } from "lucide-react";
 
 export default function AdminPage() {
@@ -112,106 +113,13 @@ export default function AdminPage() {
 
   // Student detail view
   if (detailView) {
-    const student = students.find((s) => s.id === detailView);
-    const studentResponses = responses.filter((r) => r.student_id === detailView);
-    const studentBuddyFb = buddyFeedbacks.filter((fb) => fb.buddy_student_id === detailView);
-
-    return (
-      <div className="min-h-screen bg-page" data-testid="admin-student-detail">
-        <header className="sticky top-0 z-50 bg-white/80 backdrop-blur-xl border-b border-slate-200">
-          <div className="max-w-7xl mx-auto px-6 py-4 flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <button onClick={() => setDetailView(null)} className="text-muted hover:text-heading">
-                <ChevronRight className="w-5 h-5 rotate-180" />
-              </button>
-              <div>
-                <h2 className="font-heading font-bold text-heading">
-                  {student?.first_name} {student?.last_name}
-                </h2>
-                <p className="text-xs text-muted">{student?.group || "Pas de groupe"} - {student?.progress || 0}% complété</p>
-              </div>
-            </div>
-          </div>
-        </header>
-
-        <main className="max-w-5xl mx-auto px-6 py-8 space-y-6">
-          {/* Axis scores */}
-          {student?.axis_scores && (
-            <div className="grid grid-cols-4 gap-3">
-              {[
-                { key: "strategy", label: "Stratégie (B1)", color: "#4F46E5" },
-                { key: "campaign", label: "Campagne (B2)", color: "#FF6B6B" },
-                { key: "pilotage", label: "Pilotage (B3)", color: "#10B981" },
-                { key: "oral", label: "Oral", color: "#FBBF24" }
-              ].map((ax) => (
-                <div key={ax.key} className="bg-white rounded-2xl border border-slate-200 p-4 text-center">
-                  <p className="text-xs text-muted mb-1">{ax.label}</p>
-                  <p className="text-3xl font-bold font-heading" style={{ color: ax.color }}>
-                    {student.axis_scores[ax.key] || "—"}
-                  </p>
-                  <p className="text-xs text-muted">/5</p>
-                </div>
-              ))}
-            </div>
-          )}
-
-          {/* Buddy feedback received */}
-          {studentBuddyFb.length > 0 && (
-            <div className="bg-white rounded-2xl border border-slate-200 p-6">
-              <h3 className="font-heading font-semibold text-heading mb-3">Feedbacks buddy reçus</h3>
-              {studentBuddyFb.map((fb, i) => (
-                <div key={i} className="border-t border-slate-100 pt-3 mt-3 first:border-0 first:pt-0 first:mt-0">
-                  <p className="text-xs text-muted mb-1">De : {fb.reviewer_name}</p>
-                  <div className="flex gap-4 text-xs text-body mb-1">
-                    <span>Compréhension: {fb.slider_comprehension}/5</span>
-                    <span>Valorisation: {fb.slider_valorisation}/5</span>
-                    <span>Oral: {fb.slider_oral}/5</span>
-                    <span>Curiosité: {fb.slider_curiosity}/5</span>
-                  </div>
-                  <p className="text-sm text-body">{fb.text_feedback}</p>
-                </div>
-              ))}
-            </div>
-          )}
-
-          {/* All responses */}
-          <div className="bg-white rounded-2xl border border-slate-200 p-6">
-            <h3 className="font-heading font-semibold text-heading mb-4">Toutes les réponses ({studentResponses.length})</h3>
-            <div className="space-y-3">
-              {studentResponses.map((r, i) => {
-                const screenData = SCREENS.find((s) => s.id === r.screen_id);
-                return (
-                  <div key={i} className="border border-slate-100 rounded-xl p-4">
-                    <div className="flex items-center gap-2 mb-2">
-                      <span className="text-xs px-2 py-0.5 rounded-full bg-slate-100 text-muted font-medium">
-                        Bloc {r.bloc}
-                      </span>
-                      <span className="text-xs text-muted">{r.theme}</span>
-                      <span className="text-xs px-2 py-0.5 rounded-full bg-primary/10 text-primary font-medium flex items-center gap-1">
-                        {getTypeIcon(r.response_type)} {r.response_type}
-                      </span>
-                    </div>
-                    <p className="text-sm font-medium text-heading mb-1">{screenData?.title || r.screen_id}</p>
-                    {r.response_type === "video" ? (
-                      <div className="rounded-lg overflow-hidden bg-black mt-2">
-                        <video
-                          src={r.content.startsWith("http") ? r.content : `${process.env.REACT_APP_BACKEND_URL}${r.content}`}
-                          controls
-                          className="w-full max-h-[200px]"
-                        />
-                      </div>
-                    ) : (
-                      <p className="text-sm text-body bg-slate-50 p-3 rounded-lg">{r.content}</p>
-                    )}
-                    <p className="text-xs text-muted mt-2">{new Date(r.timestamp).toLocaleString("fr-FR")}</p>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        </main>
-      </div>
-    );
+    return <StudentDetailView
+      studentId={detailView}
+      students={students}
+      responses={responses}
+      buddyFeedbacks={buddyFeedbacks}
+      onBack={() => setDetailView(null)}
+    />;
   }
 
   return (
@@ -438,6 +346,229 @@ export default function AdminPage() {
                 )}
               </div>
             </div>
+          </div>
+        </div>
+      </main>
+    </div>
+  );
+}
+
+// --- Student Detail View with AI Summary ---
+function StudentDetailView({ studentId, students, responses, buddyFeedbacks, onBack }) {
+  const student = students.find(s => s.id === studentId);
+  const studentResponses = responses.filter(r => r.student_id === studentId);
+  const studentBuddyFb = buddyFeedbacks.filter(fb => fb.buddy_student_id === studentId);
+  const [summary, setSummary] = useState(null);
+  const [generating, setGenerating] = useState(false);
+  const [summaryDate, setSummaryDate] = useState(null);
+
+  useEffect(() => {
+    getStudentSummary(studentId).then(res => {
+      if (res.data?.summary) {
+        setSummary(res.data.summary);
+        setSummaryDate(res.data.generated_at);
+      }
+    }).catch(() => {});
+  }, [studentId]);
+
+  const handleGenerate = async () => {
+    setGenerating(true);
+    try {
+      const res = await generateStudentSummary(studentId);
+      if (res.data?.summary) {
+        setSummary(res.data.summary);
+        setSummaryDate(res.data.generated_at);
+      }
+    } catch (e) {
+      console.error(e);
+    } finally {
+      setGenerating(false);
+    }
+  };
+
+  const scoreColors = { 1: "#EF4444", 2: "#F97316", 3: "#EAB308", 4: "#22C55E", 5: "#10B981" };
+
+  return (
+    <div className="min-h-screen bg-page" data-testid="admin-student-detail">
+      <header className="sticky top-0 z-50 bg-white/80 backdrop-blur-xl border-b border-slate-200">
+        <div className="max-w-7xl mx-auto px-6 py-4 flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <button onClick={onBack} className="text-muted hover:text-heading" data-testid="back-btn">
+              <ChevronRight className="w-5 h-5 rotate-180" />
+            </button>
+            <div>
+              <h2 className="font-heading font-bold text-heading">{student?.first_name} {student?.last_name}</h2>
+              <p className="text-xs text-muted">{student?.group || "Pas de groupe"} - {student?.progress || 0}% complété</p>
+            </div>
+          </div>
+          <Button onClick={handleGenerate} disabled={generating} data-testid="generate-summary-btn"
+            className="rounded-full bg-gradient-to-r from-indigo-500 to-purple-500 hover:from-indigo-600 hover:to-purple-600 text-white px-6 shadow-lg">
+            {generating ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Sparkles className="w-4 h-4 mr-2" />}
+            {generating ? "Analyse en cours..." : summary ? "Régénérer le résumé IA" : "Générer le résumé IA"}
+          </Button>
+        </div>
+      </header>
+
+      <main className="max-w-5xl mx-auto px-6 py-8 space-y-6">
+        {/* Axis scores */}
+        {student?.axis_scores && (
+          <div className="grid grid-cols-4 gap-3">
+            {[
+              { key: "strategy", label: "Stratégie (B1)", color: "#4F46E5" },
+              { key: "campaign", label: "Campagne (B2)", color: "#FF6B6B" },
+              { key: "pilotage", label: "Pilotage (B3)", color: "#10B981" },
+              { key: "oral", label: "Oral", color: "#FBBF24" }
+            ].map(ax => (
+              <div key={ax.key} className="bg-white rounded-2xl border border-slate-200 p-4 text-center">
+                <p className="text-xs text-muted mb-1">{ax.label}</p>
+                <p className="text-3xl font-bold font-heading" style={{ color: ax.color }}>
+                  {student.axis_scores[ax.key] || "—"}
+                </p>
+                <p className="text-xs text-muted">/5</p>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {/* AI Summary Card */}
+        {summary && (
+          <div className="bg-gradient-to-br from-indigo-50 via-purple-50 to-pink-50 rounded-2xl border border-indigo-200 p-6 space-y-5" data-testid="ai-summary-card">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-full bg-gradient-to-r from-indigo-500 to-purple-500 flex items-center justify-center">
+                  <Sparkles className="w-5 h-5 text-white" />
+                </div>
+                <div>
+                  <h3 className="font-heading font-bold text-heading text-lg">Résumé IA - Profil étudiant</h3>
+                  {summaryDate && <p className="text-xs text-muted">Généré le {new Date(summaryDate).toLocaleString("fr-FR")}</p>}
+                </div>
+              </div>
+              {summary.score_pret && (
+                <div className="text-center">
+                  <div className="w-14 h-14 rounded-2xl flex items-center justify-center text-white font-heading font-bold text-2xl shadow-lg"
+                    style={{ backgroundColor: scoreColors[summary.score_pret] || "#EAB308" }}>
+                    {summary.score_pret}
+                  </div>
+                  <p className="text-[10px] text-muted mt-1 font-medium">Prêt /5</p>
+                </div>
+              )}
+            </div>
+
+            {/* Profil global */}
+            {summary.profil_global && (
+              <div className="bg-white/70 rounded-xl p-4 backdrop-blur-sm">
+                <p className="text-sm font-semibold text-heading mb-1 flex items-center gap-2">
+                  <Target className="w-4 h-4 text-primary" /> Profil global
+                </p>
+                <p className="text-sm text-slate-700 leading-relaxed">{summary.profil_global}</p>
+              </div>
+            )}
+
+            <div className="grid grid-cols-2 gap-4">
+              {/* Points forts */}
+              {summary.points_forts?.length > 0 && (
+                <div className="bg-white/70 rounded-xl p-4 backdrop-blur-sm">
+                  <p className="text-sm font-semibold text-heading mb-2 flex items-center gap-2">
+                    <CheckCircle2 className="w-4 h-4 text-emerald-500" /> Points forts
+                  </p>
+                  <ul className="space-y-1.5">
+                    {summary.points_forts.map((p, i) => (
+                      <li key={i} className="text-sm text-slate-700 flex items-start gap-2">
+                        <Star className="w-3.5 h-3.5 text-emerald-400 shrink-0 mt-0.5" />
+                        {p}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              {/* Axes fragiles */}
+              {summary.axes_fragiles?.length > 0 && (
+                <div className="bg-white/70 rounded-xl p-4 backdrop-blur-sm">
+                  <p className="text-sm font-semibold text-heading mb-2 flex items-center gap-2">
+                    <AlertTriangle className="w-4 h-4 text-amber-500" /> Axes fragiles
+                  </p>
+                  <ul className="space-y-1.5">
+                    {summary.axes_fragiles.map((a, i) => (
+                      <li key={i} className="text-sm text-slate-700 flex items-start gap-2">
+                        <TrendingUp className="w-3.5 h-3.5 text-amber-400 shrink-0 mt-0.5" />
+                        {a}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </div>
+
+            {/* Conseil atelier */}
+            {summary.conseil_atelier && (
+              <div className="bg-gradient-to-r from-indigo-100 to-purple-100 rounded-xl p-4 border border-indigo-200">
+                <p className="text-sm font-semibold text-heading mb-1 flex items-center gap-2">
+                  <Sparkles className="w-4 h-4 text-primary" /> Conseil pour l'atelier
+                </p>
+                <p className="text-sm text-slate-700 leading-relaxed">{summary.conseil_atelier}</p>
+              </div>
+            )}
+
+            {/* Note jury */}
+            {summary.note_jury && (
+              <div className="bg-white/50 rounded-xl p-3 border border-slate-200">
+                <p className="text-xs font-semibold text-slate-500 mb-1 flex items-center gap-1">
+                  <MessageSquare className="w-3 h-3" /> Note jury
+                </p>
+                <p className="text-sm text-slate-600 italic">{summary.note_jury}</p>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Buddy feedback received */}
+        {studentBuddyFb.length > 0 && (
+          <div className="bg-white rounded-2xl border border-slate-200 p-6">
+            <h3 className="font-heading font-semibold text-heading mb-3">Feedbacks buddy reçus</h3>
+            {studentBuddyFb.map((fb, i) => (
+              <div key={i} className="border-t border-slate-100 pt-3 mt-3 first:border-0 first:pt-0 first:mt-0">
+                <p className="text-xs text-muted mb-1">De : {fb.reviewer_name}</p>
+                <div className="flex gap-4 text-xs text-body mb-1">
+                  <span>Compréhension: {fb.slider_comprehension}/5</span>
+                  <span>Valorisation: {fb.slider_valorisation}/5</span>
+                  <span>Oral: {fb.slider_oral}/5</span>
+                  <span>Curiosité: {fb.slider_curiosity}/5</span>
+                </div>
+                <p className="text-sm text-body">{fb.text_feedback}</p>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {/* All responses */}
+        <div className="bg-white rounded-2xl border border-slate-200 p-6">
+          <h3 className="font-heading font-semibold text-heading mb-4">Toutes les réponses ({studentResponses.length})</h3>
+          <div className="space-y-3">
+            {studentResponses.map((r, i) => {
+              const screenData = SCREENS.find(s => s.id === r.screen_id);
+              return (
+                <div key={i} className="border border-slate-100 rounded-xl p-4">
+                  <div className="flex items-center gap-2 mb-2">
+                    <span className="text-xs px-2 py-0.5 rounded-full bg-slate-100 text-muted font-medium">Bloc {r.bloc}</span>
+                    <span className="text-xs text-muted">{r.theme}</span>
+                    <span className="text-xs px-2 py-0.5 rounded-full bg-primary/10 text-primary font-medium flex items-center gap-1">
+                      {getTypeIcon(r.response_type)} {r.response_type}
+                    </span>
+                  </div>
+                  <p className="text-sm font-medium text-heading mb-1">{screenData?.title || r.screen_id}</p>
+                  {r.response_type === "video" ? (
+                    <div className="rounded-lg overflow-hidden bg-black mt-2">
+                      <video src={r.content.startsWith("http") ? r.content : `${process.env.REACT_APP_BACKEND_URL}${r.content}`}
+                        controls className="w-full max-h-[200px]" />
+                    </div>
+                  ) : (
+                    <p className="text-sm text-body bg-slate-50 p-3 rounded-lg">{r.content}</p>
+                  )}
+                  <p className="text-xs text-muted mt-2">{new Date(r.timestamp).toLocaleString("fr-FR")}</p>
+                </div>
+              );
+            })}
           </div>
         </div>
       </main>

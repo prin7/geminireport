@@ -302,6 +302,52 @@ class CMDEAPITester:
         )
         return success
 
+    def test_generate_student_summary(self):
+        """Test generating AI student summary (admin only)"""
+        if not self.admin_token or not self.student_id:
+            return False
+        
+        success, response = self.run_test(
+            "Generate Student Summary",
+            "POST",
+            f"admin/student-summary/{self.student_id}",
+            200,
+            headers={"Authorization": f"Bearer {self.admin_token}"}
+        )
+        
+        if success and response:
+            print(f"Summary generated: {response.get('summary', {}).get('profil_global', 'N/A')[:100]}...")
+        
+        return success
+
+    def test_get_student_summary(self):
+        """Test getting stored student summary (admin only)"""
+        if not self.admin_token or not self.student_id:
+            return False
+        
+        success, response = self.run_test(
+            "Get Student Summary",
+            "GET",
+            f"admin/student-summary/{self.student_id}",
+            200,
+            headers={"Authorization": f"Bearer {self.admin_token}"}
+        )
+        return success
+
+    def test_get_all_summaries(self):
+        """Test getting all student summaries (admin only)"""
+        if not self.admin_token:
+            return False
+        
+        success, response = self.run_test(
+            "Get All Summaries",
+            "GET",
+            "admin/all-summaries",
+            200,
+            headers={"Authorization": f"Bearer {self.admin_token}"}
+        )
+        return success
+
 def main():
     print("🚀 Starting CMDE E-Learning API Tests")
     print("=" * 50)
@@ -347,6 +393,12 @@ def main():
     tester.test_admin_get_students()
     tester.test_admin_get_responses()
     tester.test_admin_export_csv()
+    
+    # Test NEW AI Summary functionality
+    print("\n✨ Testing NEW AI Summary Functionality...")
+    tester.test_generate_student_summary()
+    tester.test_get_student_summary()
+    tester.test_get_all_summaries()
     
     # Print results
     print("\n" + "=" * 50)

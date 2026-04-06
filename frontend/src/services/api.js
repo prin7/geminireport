@@ -55,4 +55,11 @@ export const adminGetTranscriptions = (params) => api.get("/admin/transcriptions
 export const adminExportCSV = () =>
   api.get("/admin/export/csv", { responseType: "blob" });
 
+// AI Summaries
+export const generateStudentSummary = (studentId) =>
+  api.post(`/admin/student-summary/${studentId}`);
+export const getStudentSummary = (studentId) =>
+  api.get(`/admin/student-summary/${studentId}`);
+export const getAllSummaries = () => api.get("/admin/all-summaries");
+
 export default api;

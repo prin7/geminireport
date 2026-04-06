@@ -520,6 +520,158 @@ async def admin_get_transcriptions(
     transcriptions = await db.transcriptions.find(query, {"_id": 0}).to_list(1000)
     return transcriptions
 
+@api_router.post("/admin/student-summary/{student_id}")
+async def generate_student_summary(student_id: str, user: dict = Depends(require_admin)):
+    """Generate an AI summary/profile for a student based on all their responses"""
+    student = await db.students.find_one({"id": student_id}, {"_id": 0})
+    if not student:
+        raise HTTPException(status_code=404, detail="Student not found")
+
+    responses = await db.responses.find({"student_id": student_id}, {"_id": 0}).to_list(1000)
+    ai_evals = await db.ai_evaluations.find({"student_id": student_id}, {"_id": 0}).to_list(100)
+    buddy_fb = await db.buddy_feedbacks.find({"buddy_student_id": student_id}, {"_id": 0}).to_list(100)
+    transcriptions = await db.transcriptions.find({"student_id": student_id}, {"_id": 0}).to_list(100)
+
+    if not responses:
+        return {"summary": "", "error": "Aucune réponse trouvée pour cet étudiant."}
+
+    # Build context for AI
+    response_texts = []
+    for r in responses:
+        content = r.get("content", "")
+        if r.get("response_type") == "video":
+            # Check if we have a transcription
+            trans = next((t for t in transcriptions if t.get("screen_id") == r.get("screen_id")), None)
+            if trans:
+                content = f"[Vidéo transcrite] {trans.get('transcript', '')}"
+            else:
+                content = "[Vidéo enregistrée, pas encore transcrite]"
+        elif content.startswith("TEXT:"):
+            content = content[5:]
+        response_texts.append(f"- Bloc {r.get('bloc')}, Thème: {r.get('theme')}, Écran: {r.get('screen_id')}, Type: {r.get('response_type')}\n  Réponse: {content[:500]}")
+
+    eval_texts = []
+    for e in ai_evals:
+        eval_texts.append(f"- {e.get('screen_id')}: {e.get('tag')} — {e.get('comment', '')}")
+
+    buddy_texts = []
+    for fb in buddy_fb:
+        buddy_texts.append(f"- De {fb.get('reviewer_name')}: Compréhension {fb.get('slider_comprehension')}/5, Valorisation {fb.get('slider_valorisation')}/5, Oral {fb.get('slider_oral')}/5, Curiosité {fb.get('slider_curiosity')}/5. Commentaire: {fb.get('text_feedback', '')}")
+
+    # Compute axis scores
+    axis_scores = {"strategy": [], "campaign": [], "pilotage": [], "oral": []}
+    import json as json_mod
+    for r in responses:
+        theme = r.get("theme", "")
+        if r.get("response_type") in ["slider", "choice_slider", "slider_text"]:
+            try:
+                parsed = json_mod.loads(r["content"])
+                if isinstance(parsed, dict) and "slider" in parsed:
+                    val = int(parsed["slider"])
+                else:
+                    val = int(r["content"])
+            except (ValueError, TypeError):
+                try:
+                    val = int(r["content"])
+                except (ValueError, TypeError):
+                    continue
+            if theme in ["Recommandation stratégique", "Persona", "Parcours client"]:
+                axis_scores["strategy"].append(val)
+            elif theme in ["Campagne 360", "UX/UI"]:
+                axis_scores["campaign"].append(val)
+            elif theme in ["KPIs", "Outils collaboratifs", "RSE"]:
+                axis_scores["pilotage"].append(val)
+    for fb in buddy_fb:
+        axis_scores["oral"].append(fb.get("slider_oral", 3))
+
+    scores_text = ""
+    for k, v in axis_scores.items():
+        avg = round(sum(v) / len(v), 1) if v else "N/A"
+        label = {"strategy": "Stratégie (B1)", "campaign": "Campagne (B2)", "pilotage": "Pilotage (B3)", "oral": "Oral"}.get(k, k)
+        scores_text += f"  - {label}: {avg}/5\n"
+
+    context = f"""Étudiant : {student.get('first_name')} {student.get('last_name')} ({student.get('group', 'pas de groupe')})
+Nombre de réponses : {len(responses)}
+Progression : {min(round(len(set(r['screen_id'] for r in responses)) / 30 * 100), 100)}%
+
+SCORES PAR AXE :
+{scores_text}
+
+RÉPONSES DE L'ÉTUDIANT :
+{chr(10).join(response_texts[:30])}
+
+ÉVALUATIONS IA DES RÉPONSES :
+{chr(10).join(eval_texts) if eval_texts else "Aucune évaluation IA disponible."}
+
+FEEDBACKS BUDDY REÇUS :
+{chr(10).join(buddy_texts) if buddy_texts else "Aucun feedback buddy reçu."}"""
+
+    try:
+        from emergentintegrations.llm.chat import LlmChat, UserMessage
+        chat = LlmChat(
+            api_key=EMERGENT_KEY,
+            session_id=f"summary_{uuid.uuid4().hex[:8]}",
+            system_message="""Tu es Princia, formatrice experte en marketing digital, qui prépare des feedbacks individualisés pour tes étudiants de Bachelor 3 avant l'atelier du Grand Oral.
+
+À partir des données de l'étudiant (réponses, scores, évaluations IA, feedbacks buddy), génère un RÉSUMÉ STRUCTURÉ en JSON avec exactement ces champs :
+
+{
+  "profil_global": "1-2 phrases sur le profil général de l'étudiant (forces dominantes, posture)",
+  "points_forts": ["point fort 1", "point fort 2", "point fort 3"],
+  "axes_fragiles": ["axe fragile 1", "axe fragile 2"],
+  "conseil_atelier": "1-2 phrases : ce que tu recommandes de travailler EN PRIORITÉ pendant l'atelier de cet après-midi",
+  "note_jury": "1 phrase : ce que le jury remarquerait en positif et en négatif si l'oral était maintenant",
+  "score_pret": 1-5
+}
+
+Règles :
+- Sois bienveillante mais honnête. Pas de complaisance.
+- Base-toi sur les RÉPONSES RÉELLES, pas sur les auto-évaluations seules.
+- Si les réponses texte sont vagues ou courtes, note-le.
+- score_pret = 1 (pas du tout prêt) à 5 (prêt pour le jury).
+- Réponds UNIQUEMENT avec le JSON, sans markdown, sans backticks."""
+        ).with_model("gemini", "gemini-3-flash-preview")
+
+        prompt = f"Voici les données de l'étudiant à analyser :\n\n{context}"
+        msg = UserMessage(text=prompt)
+        response_text = await chat.send_message(msg)
+
+        try:
+            summary_data = json_mod.loads(response_text.strip())
+        except json_mod.JSONDecodeError:
+            summary_data = {"profil_global": response_text.strip()[:500], "points_forts": [], "axes_fragiles": [], "conseil_atelier": "", "note_jury": "", "score_pret": 3}
+
+        # Store summary
+        await db.student_summaries.update_one(
+            {"student_id": student_id},
+            {"$set": {
+                "student_id": student_id,
+                "student_name": f"{student.get('first_name')} {student.get('last_name')}",
+                "summary": summary_data,
+                "generated_at": datetime.now(timezone.utc).isoformat()
+            }},
+            upsert=True
+        )
+
+        return {"summary": summary_data, "generated_at": datetime.now(timezone.utc).isoformat()}
+    except Exception as e:
+        logger.error(f"Summary generation error: {e}")
+        return {"summary": None, "error": str(e)}
+
+@api_router.get("/admin/student-summary/{student_id}")
+async def get_student_summary(student_id: str, user: dict = Depends(require_admin)):
+    """Get the previously generated summary for a student"""
+    summary = await db.student_summaries.find_one({"student_id": student_id}, {"_id": 0})
+    if not summary:
+        return {"summary": None}
+    return summary
+
+@api_router.get("/admin/all-summaries")
+async def get_all_summaries(user: dict = Depends(require_admin)):
+    """Get all generated student summaries"""
+    summaries = await db.student_summaries.find({}, {"_id": 0}).to_list(200)
+    return summaries
+
 @api_router.get("/admin/export/csv")
 async def admin_export_csv(user: dict = Depends(require_admin)):
     responses = await db.responses.find({}, {"_id": 0}).to_list(10000)
@@ -578,6 +730,7 @@ async def startup():
     await db.buddy_feedbacks.create_index("buddy_student_id")
     await db.ai_evaluations.create_index([("student_id", 1), ("screen_id", 1)])
     await db.transcriptions.create_index([("student_id", 1), ("screen_id", 1)])
+    await db.student_summaries.create_index("student_id", unique=True)
 
     admin_email = os.environ.get("ADMIN_EMAIL", "princia@cmde.fr")
     admin_password = os.environ.get("ADMIN_PASSWORD", "Princia2026!")
