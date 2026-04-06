@@ -1,0 +1,51 @@
+import axios from "axios";
+
+const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
+
+const api = axios.create({
+  baseURL: API,
+  withCredentials: true
+});
+
+api.interceptors.request.use((config) => {
+  const token = localStorage.getItem("cmde_token");
+  if (token) config.headers.Authorization = `Bearer ${token}`;
+  return config;
+});
+
+// Auth
+export const studentLogin = (first_name, last_name, group) =>
+  api.post("/auth/student-login", { first_name, last_name, group });
+
+export const adminLogin = (email, password) =>
+  api.post("/auth/admin-login", { email, password });
+
+export const getMe = () => api.get("/auth/me");
+
+// Responses
+export const saveResponse = (data) => api.post("/responses", data);
+export const getMyResponses = () => api.get("/responses/mine");
+export const agreeRules = () => api.post("/responses/agree-rules");
+
+// Videos
+export const uploadVideo = (screenId, file) => {
+  const formData = new FormData();
+  formData.append("file", file);
+  return api.post(`/videos/upload?screen_id=${screenId}`, formData, {
+    headers: { "Content-Type": "multipart/form-data" }
+  });
+};
+
+// Buddy
+export const getStudentsForBuddy = () => api.get("/buddy/students");
+export const saveBuddyFeedback = (data) => api.post("/buddy/feedback", data);
+export const getBuddyFeedback = (studentId) => api.get(`/buddy/feedback/${studentId}`);
+
+// Admin
+export const adminGetStudents = () => api.get("/admin/students");
+export const adminGetResponses = (params) => api.get("/admin/responses", { params });
+export const adminGetBuddyFeedbacks = () => api.get("/admin/buddy-feedbacks");
+export const adminExportCSV = () =>
+  api.get("/admin/export/csv", { responseType: "blob" });
+
+export default api;

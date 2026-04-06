@@ -1,0 +1,222 @@
+import React, { useState } from "react";
+import { useAuth } from "@/contexts/AuthContext";
+import { studentLogin, adminLogin } from "@/services/api";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import { GraduationCap, ShieldCheck, ArrowRight, AlertCircle } from "lucide-react";
+
+export default function LoginPage() {
+  const { login } = useAuth();
+  const [mode, setMode] = useState(null); // null, 'student', 'admin'
+  const [firstName, setFirstName] = useState("");
+  const [lastName, setLastName] = useState("");
+  const [group, setGroup] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
+
+  const handleStudentLogin = async (e) => {
+    e.preventDefault();
+    if (!firstName.trim() || !lastName.trim()) {
+      setError("Renseigne ton prénom et ton nom.");
+      return;
+    }
+    setLoading(true);
+    setError("");
+    try {
+      const res = await studentLogin(firstName, lastName, group);
+      login(res.data, res.data.token);
+    } catch (err) {
+      setError(err.response?.data?.detail || "Erreur de connexion");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleAdminLogin = async (e) => {
+    e.preventDefault();
+    setLoading(true);
+    setError("");
+    try {
+      const res = await adminLogin(email, password);
+      login(res.data, res.data.token);
+    } catch (err) {
+      setError(err.response?.data?.detail || "Email ou mot de passe incorrect");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  if (!mode) {
+    return (
+      <div className="min-h-screen bg-page flex items-center justify-center p-4" data-testid="login-page">
+        <div className="w-full max-w-lg">
+          <div className="text-center mb-10">
+            <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-primary/10 mb-4">
+              <GraduationCap className="w-8 h-8 text-primary" />
+            </div>
+            <h1 className="font-heading text-3xl md:text-4xl font-extrabold text-heading tracking-tight">
+              Grand Oral CMDE
+            </h1>
+            <p className="text-body mt-2">Module d'auto-évaluation</p>
+          </div>
+          <div className="space-y-4">
+            <button
+              data-testid="choose-student-btn"
+              onClick={() => setMode("student")}
+              className="w-full bg-white border-2 border-slate-200 rounded-2xl p-6 flex items-center gap-4 hover:border-primary hover:shadow-lg hover:-translate-y-1 transition-all duration-300"
+            >
+              <div className="w-12 h-12 rounded-xl bg-primary/10 flex items-center justify-center shrink-0">
+                <GraduationCap className="w-6 h-6 text-primary" />
+              </div>
+              <div className="text-left">
+                <p className="font-heading font-semibold text-heading text-lg">Je suis étudiant(e)</p>
+                <p className="text-sm text-muted">Connexion avec prénom + nom</p>
+              </div>
+              <ArrowRight className="w-5 h-5 text-muted ml-auto" />
+            </button>
+            <button
+              data-testid="choose-admin-btn"
+              onClick={() => setMode("admin")}
+              className="w-full bg-white border-2 border-slate-200 rounded-2xl p-6 flex items-center gap-4 hover:border-secondary hover:shadow-lg hover:-translate-y-1 transition-all duration-300"
+            >
+              <div className="w-12 h-12 rounded-xl bg-secondary/10 flex items-center justify-center shrink-0">
+                <ShieldCheck className="w-6 h-6 text-secondary" />
+              </div>
+              <div className="text-left">
+                <p className="font-heading font-semibold text-heading text-lg">Espace Formatrice</p>
+                <p className="text-sm text-muted">Accès tableau de bord</p>
+              </div>
+              <ArrowRight className="w-5 h-5 text-muted ml-auto" />
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (mode === "student") {
+    return (
+      <div className="min-h-screen bg-page flex items-center justify-center p-4" data-testid="student-login-page">
+        <div className="w-full max-w-md">
+          <button onClick={() => { setMode(null); setError(""); }} className="text-muted hover:text-heading text-sm mb-6 flex items-center gap-1 transition-colors">
+            <ArrowRight className="w-4 h-4 rotate-180" /> Retour
+          </button>
+          <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-8">
+            <div className="text-center mb-6">
+              <div className="inline-flex items-center justify-center w-12 h-12 rounded-xl bg-primary/10 mb-3">
+                <GraduationCap className="w-6 h-6 text-primary" />
+              </div>
+              <h2 className="font-heading text-2xl font-bold text-heading">Connexion étudiant</h2>
+              <p className="text-sm text-muted mt-1">Entre ton prénom et ton nom pour commencer</p>
+            </div>
+            <form onSubmit={handleStudentLogin} className="space-y-4">
+              <div>
+                <label className="block text-sm font-medium text-body mb-1.5">Prénom</label>
+                <Input
+                  data-testid="student-first-name"
+                  value={firstName}
+                  onChange={(e) => setFirstName(e.target.value)}
+                  placeholder="Ton prénom"
+                  className="rounded-xl bg-slate-50 border-slate-200 focus:bg-white"
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-body mb-1.5">Nom</label>
+                <Input
+                  data-testid="student-last-name"
+                  value={lastName}
+                  onChange={(e) => setLastName(e.target.value)}
+                  placeholder="Ton nom"
+                  className="rounded-xl bg-slate-50 border-slate-200 focus:bg-white"
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-body mb-1.5">Groupe (optionnel)</label>
+                <Input
+                  data-testid="student-group"
+                  value={group}
+                  onChange={(e) => setGroup(e.target.value)}
+                  placeholder="Ex: Groupe A"
+                  className="rounded-xl bg-slate-50 border-slate-200 focus:bg-white"
+                />
+              </div>
+              {error && (
+                <div className="flex items-center gap-2 text-red-600 text-sm bg-red-50 p-3 rounded-xl">
+                  <AlertCircle className="w-4 h-4 shrink-0" />
+                  {error}
+                </div>
+              )}
+              <Button
+                data-testid="student-login-btn"
+                type="submit"
+                disabled={loading}
+                className="w-full rounded-full bg-primary hover:bg-primary-hover text-white py-6 text-base font-semibold"
+              >
+                {loading ? "Connexion..." : "C'est parti !"}
+              </Button>
+            </form>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-page flex items-center justify-center p-4" data-testid="admin-login-page">
+      <div className="w-full max-w-md">
+        <button onClick={() => { setMode(null); setError(""); }} className="text-muted hover:text-heading text-sm mb-6 flex items-center gap-1 transition-colors">
+          <ArrowRight className="w-4 h-4 rotate-180" /> Retour
+        </button>
+        <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-8">
+          <div className="text-center mb-6">
+            <div className="inline-flex items-center justify-center w-12 h-12 rounded-xl bg-secondary/10 mb-3">
+              <ShieldCheck className="w-6 h-6 text-secondary" />
+            </div>
+            <h2 className="font-heading text-2xl font-bold text-heading">Espace Formatrice</h2>
+            <p className="text-sm text-muted mt-1">Connexion administrateur</p>
+          </div>
+          <form onSubmit={handleAdminLogin} className="space-y-4">
+            <div>
+              <label className="block text-sm font-medium text-body mb-1.5">Email</label>
+              <Input
+                data-testid="admin-email"
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="princia@cmde.fr"
+                className="rounded-xl bg-slate-50 border-slate-200 focus:bg-white"
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-body mb-1.5">Mot de passe</label>
+              <Input
+                data-testid="admin-password"
+                type="password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Mot de passe"
+                className="rounded-xl bg-slate-50 border-slate-200 focus:bg-white"
+              />
+            </div>
+            {error && (
+              <div className="flex items-center gap-2 text-red-600 text-sm bg-red-50 p-3 rounded-xl">
+                <AlertCircle className="w-4 h-4 shrink-0" />
+                {error}
+              </div>
+            )}
+            <Button
+              data-testid="admin-login-btn"
+              type="submit"
+              disabled={loading}
+              className="w-full rounded-full bg-secondary hover:bg-secondary-hover text-white py-6 text-base font-semibold"
+            >
+              {loading ? "Connexion..." : "Accéder au tableau de bord"}
+            </Button>
+          </form>
+        </div>
+      </div>
+    </div>
+  );
+}

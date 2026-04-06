@@ -1,73 +1,357 @@
-from fastapi import FastAPI, APIRouter
 from dotenv import load_dotenv
-from starlette.middleware.cors import CORSMiddleware
-from motor.motor_asyncio import AsyncIOMotorClient
-import os
-import logging
 from pathlib import Path
-from pydantic import BaseModel, Field, ConfigDict
-from typing import List
-import uuid
-from datetime import datetime, timezone
-
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
 
-# MongoDB connection
+from fastapi import FastAPI, APIRouter, HTTPException, Request, UploadFile, File, Depends
+from fastapi.responses import StreamingResponse
+from starlette.middleware.cors import CORSMiddleware
+from motor.motor_asyncio import AsyncIOMotorClient
+from bson import ObjectId
+import os
+import logging
+import uuid
+import bcrypt
+import jwt
+import io
+import csv
+import aiofiles
+from datetime import datetime, timezone, timedelta
+from pydantic import BaseModel, Field, ConfigDict
+from typing import List, Optional
+
+# MongoDB
 mongo_url = os.environ['MONGO_URL']
 client = AsyncIOMotorClient(mongo_url)
 db = client[os.environ['DB_NAME']]
 
-# Create the main app without a prefix
-app = FastAPI()
+UPLOAD_DIR = os.environ.get('UPLOAD_DIR', '/app/backend/uploads')
+os.makedirs(UPLOAD_DIR, exist_ok=True)
 
-# Create a router with the /api prefix
+JWT_SECRET = os.environ['JWT_SECRET']
+JWT_ALGORITHM = "HS256"
+
+app = FastAPI()
 api_router = APIRouter(prefix="/api")
 
+logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(name)s - %(levelname)s - %(message)s')
+logger = logging.getLogger(__name__)
 
-# Define Models
-class StatusCheck(BaseModel):
-    model_config = ConfigDict(extra="ignore")  # Ignore MongoDB's _id field
-    
-    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
-    client_name: str
-    timestamp: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+# --- Password helpers ---
+def hash_password(password: str) -> str:
+    return bcrypt.hashpw(password.encode("utf-8"), bcrypt.gensalt()).decode("utf-8")
 
-class StatusCheckCreate(BaseModel):
-    client_name: str
+def verify_password(plain: str, hashed: str) -> bool:
+    return bcrypt.checkpw(plain.encode("utf-8"), hashed.encode("utf-8"))
 
-# Add your routes to the router instead of directly to app
+# --- JWT helpers ---
+def create_access_token(user_id: str, role: str) -> str:
+    payload = {"sub": user_id, "role": role, "exp": datetime.now(timezone.utc) + timedelta(hours=12), "type": "access"}
+    return jwt.encode(payload, JWT_SECRET, algorithm=JWT_ALGORITHM)
+
+async def get_current_user(request: Request) -> dict:
+    token = request.cookies.get("access_token")
+    if not token:
+        auth_header = request.headers.get("Authorization", "")
+        if auth_header.startswith("Bearer "):
+            token = auth_header[7:]
+    if not token:
+        raise HTTPException(status_code=401, detail="Not authenticated")
+    try:
+        payload = jwt.decode(token, JWT_SECRET, algorithms=[JWT_ALGORITHM])
+        if payload.get("type") != "access":
+            raise HTTPException(status_code=401, detail="Invalid token type")
+        user_id = payload["sub"]
+        role = payload.get("role", "student")
+        if role == "admin":
+            user = await db.admins.find_one({"id": user_id}, {"_id": 0})
+        else:
+            user = await db.students.find_one({"id": user_id}, {"_id": 0})
+        if not user:
+            raise HTTPException(status_code=401, detail="User not found")
+        return user
+    except jwt.ExpiredSignatureError:
+        raise HTTPException(status_code=401, detail="Token expired")
+    except jwt.InvalidTokenError:
+        raise HTTPException(status_code=401, detail="Invalid token")
+
+async def require_admin(request: Request) -> dict:
+    user = await get_current_user(request)
+    if user.get("role") != "admin":
+        raise HTTPException(status_code=403, detail="Admin access required")
+    return user
+
+# --- Models ---
+class StudentLogin(BaseModel):
+    first_name: str
+    last_name: str
+    group: str = ""
+
+class AdminLogin(BaseModel):
+    email: str
+    password: str
+
+class ResponseCreate(BaseModel):
+    screen_id: str
+    bloc: int
+    theme: str
+    response_type: str
+    content: str
+
+class BuddyFeedbackCreate(BaseModel):
+    buddy_student_id: str
+    video_screen_id: str
+    slider_comprehension: int
+    slider_valorisation: int
+    slider_oral: int
+    slider_curiosity: int
+    text_feedback: str
+
+# --- Auth routes ---
+@api_router.post("/auth/student-login")
+async def student_login(data: StudentLogin):
+    fn = data.first_name.strip().title()
+    ln = data.last_name.strip().title()
+    existing = await db.students.find_one({"first_name": fn, "last_name": ln}, {"_id": 0})
+    if existing:
+        token = create_access_token(existing["id"], "student")
+        resp_data = {**existing, "token": token}
+        return resp_data
+    student = {
+        "id": str(uuid.uuid4()),
+        "first_name": fn,
+        "last_name": ln,
+        "group": data.group.strip(),
+        "role": "student",
+        "created_at": datetime.now(timezone.utc).isoformat(),
+        "anti_chatgpt_agreed": False
+    }
+    await db.students.insert_one(student)
+    student.pop("_id", None)
+    token = create_access_token(student["id"], "student")
+    return {**student, "token": token}
+
+@api_router.post("/auth/admin-login")
+async def admin_login(data: AdminLogin):
+    admin = await db.admins.find_one({"email": data.email.lower()}, {"_id": 0})
+    if not admin or not verify_password(data.password, admin["password_hash"]):
+        raise HTTPException(status_code=401, detail="Email ou mot de passe incorrect")
+    token = create_access_token(admin["id"], "admin")
+    admin_safe = {k: v for k, v in admin.items() if k != "password_hash"}
+    return {**admin_safe, "token": token}
+
+@api_router.get("/auth/me")
+async def get_me(user: dict = Depends(get_current_user)):
+    return user
+
+# --- Response routes ---
+@api_router.post("/responses")
+async def save_response(data: ResponseCreate, user: dict = Depends(get_current_user)):
+    if user.get("role") != "student":
+        raise HTTPException(status_code=403, detail="Students only")
+    existing = await db.responses.find_one(
+        {"student_id": user["id"], "screen_id": data.screen_id}, {"_id": 0}
+    )
+    doc = {
+        "student_id": user["id"],
+        "student_name": f"{user['first_name']} {user['last_name']}",
+        "group": user.get("group", ""),
+        "screen_id": data.screen_id,
+        "bloc": data.bloc,
+        "theme": data.theme,
+        "response_type": data.response_type,
+        "content": data.content,
+        "timestamp": datetime.now(timezone.utc).isoformat()
+    }
+    if existing:
+        await db.responses.update_one(
+            {"student_id": user["id"], "screen_id": data.screen_id},
+            {"$set": doc}
+        )
+    else:
+        doc["id"] = str(uuid.uuid4())
+        await db.responses.insert_one(doc)
+        doc.pop("_id", None)
+    return {"status": "saved", "screen_id": data.screen_id}
+
+@api_router.get("/responses/mine")
+async def get_my_responses(user: dict = Depends(get_current_user)):
+    responses = await db.responses.find({"student_id": user["id"]}, {"_id": 0}).to_list(1000)
+    return responses
+
+@api_router.post("/responses/agree-rules")
+async def agree_rules(user: dict = Depends(get_current_user)):
+    await db.students.update_one({"id": user["id"]}, {"$set": {"anti_chatgpt_agreed": True}})
+    return {"status": "agreed"}
+
+# --- Video upload ---
+@api_router.post("/videos/upload")
+async def upload_video(
+    screen_id: str,
+    file: UploadFile = File(...),
+    user: dict = Depends(get_current_user)
+):
+    if user.get("role") != "student":
+        raise HTTPException(status_code=403, detail="Students only")
+    ext = file.filename.split(".")[-1] if "." in file.filename else "webm"
+    filename = f"{user['id']}_{screen_id}_{uuid.uuid4().hex[:8]}.{ext}"
+    filepath = os.path.join(UPLOAD_DIR, filename)
+    async with aiofiles.open(filepath, 'wb') as out:
+        content = await file.read()
+        await out.write(content)
+    video_url = f"/api/videos/{filename}"
+    return {"url": video_url, "filename": filename}
+
+@api_router.get("/videos/{filename}")
+async def serve_video(filename: str):
+    filepath = os.path.join(UPLOAD_DIR, filename)
+    if not os.path.exists(filepath):
+        raise HTTPException(status_code=404, detail="Video not found")
+    ext = filename.split(".")[-1]
+    media_types = {"webm": "video/webm", "mp4": "video/mp4", "mov": "video/quicktime"}
+    media_type = media_types.get(ext, "video/webm")
+
+    async def stream():
+        async with aiofiles.open(filepath, 'rb') as f:
+            while chunk := await f.read(65536):
+                yield chunk
+
+    return StreamingResponse(stream(), media_type=media_type)
+
+# --- Buddy routes ---
+@api_router.post("/buddy/feedback")
+async def save_buddy_feedback(data: BuddyFeedbackCreate, user: dict = Depends(get_current_user)):
+    doc = {
+        "id": str(uuid.uuid4()),
+        "reviewer_id": user["id"],
+        "reviewer_name": f"{user.get('first_name', '')} {user.get('last_name', '')}",
+        "buddy_student_id": data.buddy_student_id,
+        "video_screen_id": data.video_screen_id,
+        "slider_comprehension": data.slider_comprehension,
+        "slider_valorisation": data.slider_valorisation,
+        "slider_oral": data.slider_oral,
+        "slider_curiosity": data.slider_curiosity,
+        "text_feedback": data.text_feedback,
+        "timestamp": datetime.now(timezone.utc).isoformat()
+    }
+    await db.buddy_feedbacks.insert_one(doc)
+    doc.pop("_id", None)
+    return doc
+
+@api_router.get("/buddy/feedback/{student_id}")
+async def get_buddy_feedback(student_id: str):
+    feedbacks = await db.buddy_feedbacks.find({"buddy_student_id": student_id}, {"_id": 0}).to_list(100)
+    return feedbacks
+
+@api_router.get("/buddy/students")
+async def get_students_for_buddy(user: dict = Depends(get_current_user)):
+    students = await db.students.find({"id": {"$ne": user["id"]}}, {"_id": 0, "id": 1, "first_name": 1, "last_name": 1}).to_list(100)
+    return students
+
+# --- Admin routes ---
+@api_router.get("/admin/students")
+async def admin_get_students(user: dict = Depends(require_admin)):
+    students = await db.students.find({}, {"_id": 0}).to_list(200)
+    for s in students:
+        responses = await db.responses.find({"student_id": s["id"]}, {"_id": 0}).to_list(1000)
+        s["response_count"] = len(responses)
+        screen_ids = {r["screen_id"] for r in responses}
+        total_screens = 25
+        s["progress"] = round(len(screen_ids) / total_screens * 100)
+        s["responses_by_bloc"] = {}
+        for r in responses:
+            bloc = r.get("bloc", 0)
+            if bloc not in s["responses_by_bloc"]:
+                s["responses_by_bloc"][bloc] = 0
+            s["responses_by_bloc"][bloc] += 1
+        # Compute axis scores
+        axis_scores = {"strategy": [], "campaign": [], "pilotage": [], "oral": []}
+        for r in responses:
+            theme = r.get("theme", "")
+            if r.get("response_type") == "slider":
+                try:
+                    val = int(r["content"])
+                except (ValueError, TypeError):
+                    continue
+                if theme in ["Recommandation stratégique", "Persona", "Parcours client"]:
+                    axis_scores["strategy"].append(val)
+                elif theme in ["Campagne 360", "UX/UI"]:
+                    axis_scores["campaign"].append(val)
+                elif theme in ["KPIs", "Outils collaboratifs", "RSE"]:
+                    axis_scores["pilotage"].append(val)
+        buddy_fb = await db.buddy_feedbacks.find({"buddy_student_id": s["id"]}, {"_id": 0}).to_list(100)
+        for fb in buddy_fb:
+            axis_scores["oral"].append(fb.get("slider_oral", 3))
+        s["axis_scores"] = {
+            k: round(sum(v) / len(v), 1) if v else 0
+            for k, v in axis_scores.items()
+        }
+    return students
+
+@api_router.get("/admin/responses")
+async def admin_get_responses(
+    student_id: Optional[str] = None,
+    bloc: Optional[int] = None,
+    theme: Optional[str] = None,
+    response_type: Optional[str] = None,
+    user: dict = Depends(require_admin)
+):
+    query = {}
+    if student_id:
+        query["student_id"] = student_id
+    if bloc is not None:
+        query["bloc"] = bloc
+    if theme:
+        query["theme"] = theme
+    if response_type:
+        query["response_type"] = response_type
+    responses = await db.responses.find(query, {"_id": 0}).to_list(5000)
+    return responses
+
+@api_router.get("/admin/buddy-feedbacks")
+async def admin_get_buddy_feedbacks(user: dict = Depends(require_admin)):
+    feedbacks = await db.buddy_feedbacks.find({}, {"_id": 0}).to_list(1000)
+    return feedbacks
+
+@api_router.get("/admin/export/csv")
+async def admin_export_csv(user: dict = Depends(require_admin)):
+    responses = await db.responses.find({}, {"_id": 0}).to_list(10000)
+    output = io.StringIO()
+    writer = csv.DictWriter(output, fieldnames=[
+        "student_id", "student_name", "group", "screen_id", "bloc", "theme",
+        "response_type", "content", "timestamp"
+    ])
+    writer.writeheader()
+    for r in responses:
+        writer.writerow({
+            "student_id": r.get("student_id", ""),
+            "student_name": r.get("student_name", ""),
+            "group": r.get("group", ""),
+            "screen_id": r.get("screen_id", ""),
+            "bloc": r.get("bloc", ""),
+            "theme": r.get("theme", ""),
+            "response_type": r.get("response_type", ""),
+            "content": r.get("content", ""),
+            "timestamp": r.get("timestamp", "")
+        })
+    output.seek(0)
+    return StreamingResponse(
+        iter([output.getvalue()]),
+        media_type="text/csv",
+        headers={"Content-Disposition": "attachment; filename=cmde_responses_export.csv"}
+    )
+
+# --- Health ---
 @api_router.get("/")
 async def root():
-    return {"message": "Hello World"}
+    return {"message": "CMDE E-Learning API"}
 
-@api_router.post("/status", response_model=StatusCheck)
-async def create_status_check(input: StatusCheckCreate):
-    status_dict = input.model_dump()
-    status_obj = StatusCheck(**status_dict)
-    
-    # Convert to dict and serialize datetime to ISO string for MongoDB
-    doc = status_obj.model_dump()
-    doc['timestamp'] = doc['timestamp'].isoformat()
-    
-    _ = await db.status_checks.insert_one(doc)
-    return status_obj
-
-@api_router.get("/status", response_model=List[StatusCheck])
-async def get_status_checks():
-    # Exclude MongoDB's _id field from the query results
-    status_checks = await db.status_checks.find({}, {"_id": 0}).to_list(1000)
-    
-    # Convert ISO string timestamps back to datetime objects
-    for check in status_checks:
-        if isinstance(check['timestamp'], str):
-            check['timestamp'] = datetime.fromisoformat(check['timestamp'])
-    
-    return status_checks
-
-# Include the router in the main app
+# Include router
 app.include_router(api_router)
+
+# Static files for videos
+from fastapi.staticfiles import StaticFiles
 
 app.add_middleware(
     CORSMiddleware,
@@ -77,12 +361,30 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Configure logging
-logging.basicConfig(
-    level=logging.INFO,
-    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
-)
-logger = logging.getLogger(__name__)
+# --- Seed admin ---
+@app.on_event("startup")
+async def startup():
+    await db.students.create_index("id", unique=True)
+    await db.admins.create_index("email", unique=True)
+    await db.responses.create_index([("student_id", 1), ("screen_id", 1)])
+    await db.buddy_feedbacks.create_index("buddy_student_id")
+
+    admin_email = os.environ.get("ADMIN_EMAIL", "princia@cmde.fr")
+    admin_password = os.environ.get("ADMIN_PASSWORD", "Princia2026!")
+    existing = await db.admins.find_one({"email": admin_email})
+    if not existing:
+        await db.admins.insert_one({
+            "id": str(uuid.uuid4()),
+            "email": admin_email,
+            "name": "Princia",
+            "role": "admin",
+            "password_hash": hash_password(admin_password),
+            "created_at": datetime.now(timezone.utc).isoformat()
+        })
+        logger.info(f"Admin seeded: {admin_email}")
+    elif not verify_password(admin_password, existing["password_hash"]):
+        await db.admins.update_one({"email": admin_email}, {"$set": {"password_hash": hash_password(admin_password)}})
+        logger.info("Admin password updated")
 
 @app.on_event("shutdown")
 async def shutdown_db_client():
