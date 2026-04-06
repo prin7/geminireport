@@ -11,6 +11,17 @@ import {
   Sparkles, Loader2, Target, TrendingUp, AlertTriangle, CheckCircle2, Star
 } from "lucide-react";
 
+// Helper function - must be outside components
+function getTypeIcon(type) {
+  switch (type) {
+    case "video": return <Video className="w-3.5 h-3.5" />;
+    case "text": return <FileText className="w-3.5 h-3.5" />;
+    case "slider": case "slider_text": case "choice_slider": return <Sliders className="w-3.5 h-3.5" />;
+    case "buddy": return <MessageSquare className="w-3.5 h-3.5" />;
+    default: return <FileText className="w-3.5 h-3.5" />;
+  }
+}
+
 export default function AdminPage() {
   const { user, logout } = useAuth();
   const [students, setStudents] = useState([]);
@@ -83,16 +94,6 @@ export default function AdminPage() {
     setFilterBloc(null);
     setFilterTheme("");
     setFilterType("");
-  };
-
-  const getTypeIcon = (type) => {
-    switch (type) {
-      case "video": return <Video className="w-3.5 h-3.5" />;
-      case "text": return <FileText className="w-3.5 h-3.5" />;
-      case "slider": case "slider_text": case "choice_slider": return <Sliders className="w-3.5 h-3.5" />;
-      case "buddy": return <MessageSquare className="w-3.5 h-3.5" />;
-      default: return <FileText className="w-3.5 h-3.5" />;
-    }
   };
 
   // KPI cards

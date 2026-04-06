@@ -14,6 +14,7 @@ api.interceptors.request.use((config) => {
 });
 
 // Auth
+export const getStudentsList = () => api.get("/auth/students-list");
 export const studentLogin = (first_name, last_name, group) =>
   api.post("/auth/student-login", { first_name, last_name, group });
 

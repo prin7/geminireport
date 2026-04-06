@@ -184,6 +184,12 @@ Réponds UNIQUEMENT avec le JSON, sans markdown, sans backticks."""
         return {"tag": "", "comment": ""}
 
 # --- Auth routes ---
+@api_router.get("/auth/students-list")
+async def get_students_list():
+    """Public endpoint: list all pre-registered students for login dropdown"""
+    students = await db.students.find({}, {"_id": 0, "id": 1, "first_name": 1, "last_name": 1, "group": 1}).sort("last_name", 1).to_list(200)
+    return students
+
 @api_router.post("/auth/student-login")
 async def student_login(data: StudentLogin):
     fn = data.first_name.strip().title()
@@ -748,6 +754,30 @@ async def startup():
     elif not verify_password(admin_password, existing["password_hash"]):
         await db.admins.update_one({"email": admin_email}, {"$set": {"password_hash": hash_password(admin_password)}})
         logger.info("Admin password updated")
+
+    # Seed students
+    students_list = [
+        ("Lina", "Amar"), ("Shaina", "Assaf"), ("Ivan", "Bakari"),
+        ("Yassine", "Belkouki"), ("Nermine", "Ben Youssef"), ("Finda", "Camara"),
+        ("Sloann", "Chernikh"), ("Zohra", "El Kassmi"), ("Abdallah", "Habchi"),
+        ("Yassine", "Habchi"), ("Imene", "Kernani"), ("Elise", "Legré Zié"),
+        ("Ishvan", "Louvois"), ("Lina", "Makni"), ("Amira", "Miloudi"),
+        ("Rayan", "Nessar"), ("Samara", "Ouaghlani"), ("Youssef", "Souai"),
+        ("Ahmed", "Tou"), ("Lina", "Atif")
+    ]
+    for fn, ln in students_list:
+        existing_student = await db.students.find_one({"first_name": fn, "last_name": ln})
+        if not existing_student:
+            await db.students.insert_one({
+                "id": str(uuid.uuid4()),
+                "first_name": fn,
+                "last_name": ln,
+                "group": "CMDE B3",
+                "role": "student",
+                "created_at": datetime.now(timezone.utc).isoformat(),
+                "anti_chatgpt_agreed": False
+            })
+    logger.info(f"Students seeded: {len(students_list)} entries checked")
 
 @app.on_event("shutdown")
 async def shutdown_db_client():

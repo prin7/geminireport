@@ -302,6 +302,72 @@ class CMDEAPITester:
         )
         return success
 
+    def test_students_list_public(self):
+        """Test public students list endpoint (no auth required)"""
+        success, response = self.run_test(
+            "Get Students List (Public)",
+            "GET",
+            "auth/students-list",
+            200
+        )
+        
+        if success and response:
+            print(f"Found {len(response)} students")
+            if len(response) > 0:
+                # Check if sorted alphabetically by last_name
+                sorted_students = sorted(response, key=lambda x: x.get('last_name', ''))
+                is_sorted = response == sorted_students
+                print(f"Students sorted alphabetically: {'✅' if is_sorted else '❌'}")
+                
+                # Check for expected students
+                student_names = [f"{s.get('first_name')} {s.get('last_name')}" for s in response]
+                print(f"Sample students: {student_names[:3]}...")
+                
+                # Verify we have 20 students as expected
+                if len(response) == 20:
+                    print("✅ Found expected 20 pre-registered students")
+                else:
+                    print(f"⚠️ Expected 20 students, found {len(response)}")
+        
+        return success
+
+    def test_student_login_dropdown(self):
+        """Test student login using pre-registered student from dropdown"""
+        # First get the students list
+        success, students = self.run_test(
+            "Get Students for Login",
+            "GET",
+            "auth/students-list",
+            200
+        )
+        
+        if not success or not students:
+            print("❌ Cannot get students list for login test")
+            return False
+        
+        # Use first student from the list
+        student = students[0]
+        first_name = student.get('first_name')
+        last_name = student.get('last_name')
+        group = student.get('group', '')
+        
+        print(f"Testing login with: {first_name} {last_name}")
+        
+        success, response = self.run_test(
+            "Student Login (Dropdown Selection)",
+            "POST",
+            "auth/student-login",
+            200,
+            data={"first_name": first_name, "last_name": last_name, "group": group}
+        )
+        
+        if success and 'token' in response:
+            self.student_token = response['token']
+            self.student_id = response.get('id')
+            print(f"Student ID: {self.student_id}")
+            return True
+        return False
+
     def test_generate_student_summary(self):
         """Test generating AI student summary (admin only)"""
         if not self.admin_token or not self.student_id:
@@ -316,9 +382,64 @@ class CMDEAPITester:
         )
         
         if success and response:
-            print(f"Summary generated: {response.get('summary', {}).get('profil_global', 'N/A')[:100]}...")
+            summary = response.get('summary', {})
+            if summary:
+                print(f"Summary generated: {summary.get('profil_global', 'N/A')[:100]}...")
+                print(f"Score prêt: {summary.get('score_pret', 'N/A')}/5")
+            else:
+                print("⚠️ No summary in response")
         
         return success
+
+    def test_csv_export_columns(self):
+        """Test CSV export includes ai_tag and ai_comment columns"""
+        if not self.admin_token:
+            return False
+        
+        url = f"{self.base_url}/admin/export/csv"
+        headers = {"Authorization": f"Bearer {self.admin_token}"}
+        
+        print(f"\n🔍 Testing CSV Export Columns...")
+        self.tests_run += 1
+        
+        try:
+            response = requests.get(url, headers=headers)
+            success = response.status_code == 200
+            
+            if success:
+                # Check CSV headers
+                csv_content = response.text
+                lines = csv_content.split('\n')
+                if lines:
+                    headers_line = lines[0]
+                    has_ai_tag = 'ai_tag' in headers_line
+                    has_ai_comment = 'ai_comment' in headers_line
+                    
+                    print(f"CSV Headers: {headers_line}")
+                    print(f"Has ai_tag column: {'✅' if has_ai_tag else '❌'}")
+                    print(f"Has ai_comment column: {'✅' if has_ai_comment else '❌'}")
+                    
+                    if has_ai_tag and has_ai_comment:
+                        self.tests_passed += 1
+                        print(f"✅ Passed - CSV contains required AI columns")
+                        self.test_results.append({"test": "CSV Export AI Columns", "status": "PASS", "details": "ai_tag and ai_comment columns present"})
+                    else:
+                        print(f"❌ Failed - Missing AI columns in CSV")
+                        self.test_results.append({"test": "CSV Export AI Columns", "status": "FAIL", "details": f"Missing columns - ai_tag: {has_ai_tag}, ai_comment: {has_ai_comment}"})
+                        success = False
+                else:
+                    print(f"❌ Failed - Empty CSV response")
+                    self.test_results.append({"test": "CSV Export AI Columns", "status": "FAIL", "details": "Empty CSV response"})
+                    success = False
+            else:
+                print(f"❌ Failed - Expected 200, got {response.status_code}")
+                self.test_results.append({"test": "CSV Export AI Columns", "status": "FAIL", "details": f"Expected 200, got {response.status_code}"})
+            
+            return success
+        except Exception as e:
+            print(f"❌ Failed - Error: {str(e)}")
+            self.test_results.append({"test": "CSV Export AI Columns", "status": "ERROR", "details": str(e)})
+            return False
 
     def test_get_student_summary(self):
         """Test getting stored student summary (admin only)"""
@@ -349,7 +470,7 @@ class CMDEAPITester:
         return success
 
 def main():
-    print("🚀 Starting CMDE E-Learning API Tests")
+    print("🚀 Starting CMDE E-Learning API Tests - Iteration 4")
     print("=" * 50)
     
     # Setup
@@ -359,11 +480,18 @@ def main():
     # Test API root
     tester.test_api_root()
     
-    # Test student authentication flow
-    print("\n📚 Testing Student Authentication...")
-    if not tester.test_student_login(f"TestStudent{timestamp}", "User"):
-        print("❌ Student login failed, stopping student tests")
-        return 1
+    # Test NEW: Public students list endpoint
+    print("\n👥 Testing Students List (Public Endpoint)...")
+    tester.test_students_list_public()
+    
+    # Test NEW: Student authentication with dropdown selection
+    print("\n📚 Testing Student Authentication (Dropdown)...")
+    if not tester.test_student_login_dropdown():
+        print("❌ Student dropdown login failed, trying fallback...")
+        # Fallback to old method if dropdown fails
+        if not tester.test_student_login(f"TestStudent{timestamp}", "User"):
+            print("❌ All student login methods failed, stopping student tests")
+            return 1
     
     tester.test_auth_me_student()
     
@@ -382,8 +510,8 @@ def main():
     tester.test_get_my_responses()
     tester.test_buddy_students()
     
-    # Test new endpoints
-    print("\n🤖 Testing New API Endpoints...")
+    # Test API endpoints
+    print("\n🤖 Testing API Endpoints...")
     tester.test_bulk_responses()
     tester.test_ai_evaluate()
     tester.test_get_my_evaluations()
@@ -394,8 +522,12 @@ def main():
     tester.test_admin_get_responses()
     tester.test_admin_export_csv()
     
-    # Test NEW AI Summary functionality
-    print("\n✨ Testing NEW AI Summary Functionality...")
+    # Test NEW: CSV export with AI columns
+    print("\n📋 Testing CSV Export AI Columns...")
+    tester.test_csv_export_columns()
+    
+    # Test NEW: AI Summary functionality
+    print("\n✨ Testing AI Summary Functionality...")
     tester.test_generate_student_summary()
     tester.test_get_student_summary()
     tester.test_get_all_summaries()
