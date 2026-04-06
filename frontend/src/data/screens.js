@@ -12,12 +12,7 @@ export const SCREENS = [
     isWelcome: true,
     reassurance: "Le but est de vous aider à vous situer de façon claire et honnête, pour mieux vous préparer.",
     noriMessage: "Bonjour, moi c'est Nori ! Je vous accompagne tout au long de ce parcours.",
-    ctaText: "Commencer mon check-up",
-    miniCards: [
-      { icon: "check", title: "Ce que vous maîtrisez déjà", color: "#10B981" },
-      { icon: "target", title: "Ce qu'il faut encore renforcer", color: "#F59E0B" },
-      { icon: "compass", title: "Votre axe prioritaire", color: "#6366F1" }
-    ]
+    ctaText: "Commencer mon check-up"
   },
   {
     id: "REGLES_JALONS",

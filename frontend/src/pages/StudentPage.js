@@ -182,29 +182,13 @@ export default function StudentPage() {
               </div>
             </div>
 
-            {/* 3 mini-cards */}
-            <div className="grid grid-cols-3 gap-3 mb-8 animate-fade-in-up" style={{ animationDelay: "0.35s" }}>
-              {screen.miniCards?.map((card, i) => {
-                const IconComp = card.icon === "check" ? CircleCheckBig : card.icon === "target" ? Target : Compass;
-                return (
-                  <div key={i} className="bg-white rounded-2xl border border-slate-100 shadow-sm p-4 text-center hover:shadow-md transition-shadow">
-                    <div className="w-10 h-10 rounded-xl mx-auto mb-3 flex items-center justify-center"
-                      style={{ backgroundColor: `${card.color}12` }}>
-                      <IconComp className="w-5 h-5" style={{ color: card.color }} />
-                    </div>
-                    <p className="text-sm font-medium text-heading leading-snug">{card.title}</p>
-                  </div>
-                );
-              })}
-            </div>
-
             {/* Reassurance */}
-            <p className="text-center text-sm text-slate-500 mb-8 max-w-md mx-auto animate-fade-in-up" style={{ animationDelay: "0.4s" }}>
+            <p className="text-center text-sm text-slate-500 mb-8 max-w-md mx-auto animate-fade-in-up" style={{ animationDelay: "0.35s" }}>
               {screen.reassurance}
             </p>
 
             {/* CTA */}
-            <div className="text-center animate-fade-in-up" style={{ animationDelay: "0.5s" }}>
+            <div className="text-center animate-fade-in-up" style={{ animationDelay: "0.45s" }}>
               <Button data-testid="next-btn" onClick={goNext}
                 className="rounded-full px-10 py-7 text-base font-semibold bg-gradient-to-r from-indigo-500 to-purple-500 hover:from-indigo-600 hover:to-purple-600 text-white shadow-lg shadow-indigo-200 hover:shadow-xl hover:shadow-indigo-300 transition-all">
                 {screen.ctaText || "Commencer"} <ChevronRight className="w-5 h-5 ml-2" />
@@ -212,7 +196,7 @@ export default function StudentPage() {
             </div>
 
             {/* Soft progress */}
-            <div className="mt-10 flex justify-center animate-fade-in-up" style={{ animationDelay: "0.6s" }}>
+            <div className="mt-10 flex justify-center animate-fade-in-up" style={{ animationDelay: "0.55s" }}>
               <div className="flex items-center gap-2 text-xs text-slate-400">
                 <div className="w-20 h-1.5 rounded-full bg-slate-200 overflow-hidden">
                   <div className="h-full rounded-full bg-indigo-400 transition-all duration-500" style={{ width: `${progressPercent}%` }} />
