@@ -211,8 +211,6 @@ export default function StudentPage() {
   }
 
   // ======= REGULAR SCREENS =======
-
-  // ======= REGULAR SCREENS =======
   return (
     <div className="min-h-screen bg-page flex flex-col" data-testid="student-dashboard">
       {/* Top bar - softer */}
@@ -380,6 +378,7 @@ function ScreenContent({ screen, responses, onSave, onPending, saving, buddyStud
     case "video": return <VideoScreen {...props} />;
     case "slider_text": return <SliderTextScreen {...props} />;
     case "multi_text": return <MultiTextScreen {...props} />;
+    case "multi_choice_quiz": return <MultiChoiceQuizScreen {...props} />;
     case "kpi_exercise": return <KpiExerciseScreen {...props} />;
     case "video_select": return <VideoSelectScreen {...props} />;
     case "buddy_feedback": return <BuddyFeedbackScreen {...props} />;
@@ -494,6 +493,50 @@ function MultiSliderScreen({ screen, saved, onPending }) {
   );
 }
 
+function MultiChoiceQuizScreen({ screen, saved, onPending }) {
+  const parsed = saved ? (() => { try { return JSON.parse(saved); } catch { return {}; } })() : {};
+  const [answers, setAnswers] = useState(
+    screen.questions.reduce((acc, q) => ({ ...acc, [q.key]: parsed[q.key] || "" }), {})
+  );
+
+  useEffect(() => {
+    const hasAnswers = Object.values(answers).some(v => v);
+    if (hasAnswers) onPending(screen.id, screen.bloc, screen.theme, "choice", JSON.stringify(answers));
+  }, [answers]);
+
+  return (
+    <div className="space-y-8" data-testid="multi-choice-quiz">
+      {screen.questions.map((q, qi) => (
+        <div key={q.key}>
+          <p className="text-sm font-semibold text-heading mb-3">{q.label}</p>
+          <div className="space-y-2">
+            {q.choices.map((c, ci) => (
+              <button
+                key={ci}
+                data-testid={`quiz-${q.key}-${ci}`}
+                onClick={() => setAnswers(prev => ({ ...prev, [q.key]: c }))}
+                className={`w-full text-left px-5 py-3.5 rounded-xl border-2 transition-all text-sm leading-relaxed ${
+                  answers[q.key] === c
+                    ? "border-indigo-400 bg-indigo-50 text-indigo-700 font-medium shadow-sm"
+                    : "border-slate-150 bg-white text-slate-600 hover:border-slate-300 hover:bg-slate-50"
+                }`}
+              >
+                <span className={`inline-flex items-center justify-center w-6 h-6 rounded-full text-xs font-bold mr-3 ${
+                  answers[q.key] === c ? "bg-indigo-500 text-white" : "bg-slate-100 text-slate-400"
+                }`}>
+                  {String.fromCharCode(65 + ci)}
+                </span>
+                {c}
+              </button>
+            ))}
+          </div>
+        </div>
+      ))}
+      {saved && <SavedIndicator />}
+    </div>
+  );
+}
+
 function TextScreen({ screen, saved, onPending }) {
   const [text, setText] = useState(saved || "");
   const charLimit = screen.charLimit || 300;
@@ -506,7 +549,7 @@ function TextScreen({ screen, saved, onPending }) {
     <div className="space-y-4">
       <div className="relative">
         <Textarea data-testid="text-input" value={text} onChange={e => setText(e.target.value.slice(0, charLimit))}
-          placeholder="Écris ta réponse ici..." className="min-h-[120px] rounded-xl bg-slate-50 border-slate-200 focus:bg-white resize-none" maxLength={charLimit} />
+          placeholder="Écrivez votre réponse ici..." className="min-h-[120px] rounded-xl bg-slate-50 border-slate-200 focus:bg-white resize-none" maxLength={charLimit} />
         <span className={`absolute bottom-2 right-3 text-xs ${text.length >= charLimit ? 'text-red-500 font-semibold' : 'text-slate-400'}`}>
           {text.length}/{charLimit}
         </span>

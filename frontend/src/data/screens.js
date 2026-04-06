@@ -46,8 +46,8 @@ export const SCREENS = [
     bloc: 1, theme: "Transition",
     title: "Parenthèse de Princia - Bloc 1",
     content: [
-      "Ici, je ne cherche pas à savoir si tu récites mon cours. Je veux voir si tu es capable de penser comme un·e stratège : comprendre un marché, formaliser une cible, réfléchir au parcours client.",
-      "Tu n'as peut-être pas 10 ans d'expérience, mais tu peux déjà avoir une façon de réfléchir pro. C'est ça que je regarde."
+      "Dans ce bloc, l'objectif est d'évaluer le recul que vous avez sur les notions apprises. Ce que l'on cherche ici, c'est votre capacité à raisonner comme un professionnel : comprendre un marché, formaliser une cible et analyser un parcours client.",
+      "Vous n'avez pas besoin d'avoir des années d'expérience pour bien répondre. Ce qui compte, c'est votre manière de réfléchir, de structurer vos idées et de justifier votre raisonnement."
     ],
     type: "info", responseType: null, isPrinciaTransition: true
   },
@@ -56,28 +56,48 @@ export const SCREENS = [
   {
     id: "B1_RS_PERCEPTION",
     bloc: 1, theme: "Recommandation stratégique",
-    title: "Recommandation stratégique (B1-RS)",
+    title: "Construire une recommandation stratégique",
     content: [
-      "Je sais expliquer ce qu'est une recommandation stratégique de marketing digital pour une entreprise (B1-RS)."
+      "Ici, l'objectif est d'évaluer votre manière de raisonner face à une situation marketing."
     ],
-    type: "choice_slider", responseType: "choice_slider",
-    choiceQuestion: "Où en es-tu ?",
-    choices: ["Oui, clairement", "À peu près", "Pas vraiment / pas du tout"],
-    sliderLabel: "Mon niveau de confiance pour l'expliquer à un jury pro :",
-    sliderMin: 1, sliderMax: 5,
-    princiaMessages: {
-      low: "OK, c'est honnête. La reco strat', c'est le cœur du B1. On va poser les bases cet après-midi pour que tu aies au moins une structure claire à présenter au jury.",
-      mid: "Tu vois l'idée. L'enjeu maintenant : structurer ta pensée en 3 temps (diagnostic, stratégie, plan d'action) pour que le jury suive ton raisonnement.",
-      high: "Top. Prépare un exemple concret : 'Pour cette marque, j'ai recommandé telle stratégie parce que...' C'est exactement ça que le jury veut entendre."
-    }
+    type: "multi_choice_quiz", responseType: "choice",
+    questions: [
+      {
+        key: "q1_point_depart",
+        label: "Selon vous, quel est le bon point de départ ?",
+        choices: [
+          "Identifier le problème ou l'opportunité à traiter",
+          "Chercher directement des solutions marketing",
+          "Choisir les meilleurs canaux de communication"
+        ]
+      },
+      {
+        key: "q2_enchainement",
+        label: "Quel enchaînement vous paraît le plus juste pour construire une recommandation ?",
+        choices: [
+          "Problème → Diagnostic → Préconisations",
+          "Canaux → Contenus → Budget",
+          "Persona → Réseaux sociaux → KPI"
+        ]
+      },
+      {
+        key: "q3_reflexe",
+        label: "Face à une entreprise qui a des résultats à améliorer, votre premier réflexe serait plutôt de :",
+        choices: [
+          "Comprendre ce qui bloque avant de recommander des actions",
+          "Proposer rapidement des leviers pour gagner du temps",
+          "Comparer la marque à ses concurrents avant tout"
+        ]
+      }
+    ]
   },
   {
     id: "B1_RS_TEXTE_EXPLIQUE",
     bloc: 1, theme: "Recommandation stratégique",
-    title: "Explique B1-RS avec tes mots",
+    title: "Recommandation stratégique en marketing digital",
     content: [
-      "En 3 phrases max, explique avec tes mots ce qu'est une recommandation stratégique de marketing digital pour une entreprise.",
-      "Imagine que tu parles à ton tuteur qui ne connaît pas le terme."
+      "En quelques lignes, expliquez ce qu'est une recommandation stratégique en marketing digital pour une entreprise.",
+      "Imaginez que vous l'expliquez à quelqu'un qui ne connaît pas encore bien l'exercice."
     ],
     type: "text", responseType: "text", charLimit: 300, antiChatgptReminder: true, aiEvaluate: true
   },
