@@ -9,7 +9,8 @@ import { Progress } from "@/components/ui/progress";
 import ScreenSlider from "@/components/student/ScreenSlider";
 import VideoRecorder from "@/components/student/VideoRecorder";
 import RadarSynthesis from "@/components/student/RadarSynthesis";
-import { LogOut, ChevronRight, ChevronLeft, Clock, CheckCircle2, AlertTriangle, Video, Target, MessageCircle, Sparkles, Loader2 } from "lucide-react";
+import { NoriWaving, NoriSmall, NoriMascot } from "@/components/NoriMascot";
+import { LogOut, ChevronRight, ChevronLeft, Clock, CheckCircle2, AlertTriangle, Video, Target, MessageCircle, Sparkles, Loader2, Compass, CircleCheckBig } from "lucide-react";
 
 export default function StudentPage() {
   const { user, logout } = useAuth();
@@ -141,45 +142,130 @@ export default function StudentPage() {
     );
   }
 
+  const isWelcome = screen?.isWelcome;
+  const isFirstScreen = currentStep === 0;
+
+  // ======= WELCOME SCREEN =======
+  if (isWelcome) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-slate-50 via-indigo-50/30 to-purple-50/20 flex flex-col" data-testid="student-dashboard">
+        {/* Minimal header */}
+        <header className="px-6 py-4 flex items-center justify-between">
+          <div className="flex items-center gap-2 opacity-60">
+            <NoriSmall size={28} />
+            <span className="font-heading text-sm font-semibold text-slate-500">Grand Oral CMDE</span>
+          </div>
+          <button onClick={logout} className="text-slate-400 hover:text-slate-600 transition-colors" data-testid="logout-btn">
+            <LogOut className="w-4 h-4" />
+          </button>
+        </header>
+
+        <main className="flex-1 flex items-center justify-center px-4 pb-12">
+          <div className="w-full max-w-2xl">
+            {/* Nori mascot + bubble */}
+            <div className="flex items-end gap-4 mb-8 justify-center">
+              <NoriWaving size={100} className="shrink-0 animate-fade-in-up" />
+              <div className="bg-white rounded-2xl rounded-bl-md shadow-sm border border-slate-100 px-5 py-3.5 max-w-[280px] animate-fade-in-up" style={{ animationDelay: "0.15s" }}>
+                <p className="text-sm text-slate-700 leading-relaxed">{screen.noriMessage}</p>
+              </div>
+            </div>
+
+            {/* Title */}
+            <div className="text-center mb-8 animate-fade-in-up" style={{ animationDelay: "0.25s" }}>
+              <h1 className="font-heading text-3xl md:text-4xl font-extrabold text-heading tracking-tight leading-tight">
+                {screen.title}
+              </h1>
+              <div className="mt-4 space-y-2 max-w-lg mx-auto">
+                {screen.content.map((text, i) => (
+                  <p key={i} className="text-base text-slate-600 leading-relaxed">{text}</p>
+                ))}
+              </div>
+            </div>
+
+            {/* 3 mini-cards */}
+            <div className="grid grid-cols-3 gap-3 mb-8 animate-fade-in-up" style={{ animationDelay: "0.35s" }}>
+              {screen.miniCards?.map((card, i) => {
+                const IconComp = card.icon === "check" ? CircleCheckBig : card.icon === "target" ? Target : Compass;
+                return (
+                  <div key={i} className="bg-white rounded-2xl border border-slate-100 shadow-sm p-4 text-center hover:shadow-md transition-shadow">
+                    <div className="w-10 h-10 rounded-xl mx-auto mb-3 flex items-center justify-center"
+                      style={{ backgroundColor: `${card.color}12` }}>
+                      <IconComp className="w-5 h-5" style={{ color: card.color }} />
+                    </div>
+                    <p className="text-sm font-medium text-heading leading-snug">{card.title}</p>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Reassurance */}
+            <p className="text-center text-sm text-slate-500 mb-8 max-w-md mx-auto animate-fade-in-up" style={{ animationDelay: "0.4s" }}>
+              {screen.reassurance}
+            </p>
+
+            {/* CTA */}
+            <div className="text-center animate-fade-in-up" style={{ animationDelay: "0.5s" }}>
+              <Button data-testid="next-btn" onClick={goNext}
+                className="rounded-full px-10 py-7 text-base font-semibold bg-gradient-to-r from-indigo-500 to-purple-500 hover:from-indigo-600 hover:to-purple-600 text-white shadow-lg shadow-indigo-200 hover:shadow-xl hover:shadow-indigo-300 transition-all">
+                {screen.ctaText || "Commencer"} <ChevronRight className="w-5 h-5 ml-2" />
+              </Button>
+            </div>
+
+            {/* Soft progress */}
+            <div className="mt-10 flex justify-center animate-fade-in-up" style={{ animationDelay: "0.6s" }}>
+              <div className="flex items-center gap-2 text-xs text-slate-400">
+                <div className="w-20 h-1.5 rounded-full bg-slate-200 overflow-hidden">
+                  <div className="h-full rounded-full bg-indigo-400 transition-all duration-500" style={{ width: `${progressPercent}%` }} />
+                </div>
+                <span>{progressPercent}% complété</span>
+              </div>
+            </div>
+          </div>
+        </main>
+      </div>
+    );
+  }
+
+  // ======= REGULAR SCREENS =======
+
+  // ======= REGULAR SCREENS =======
   return (
     <div className="min-h-screen bg-page flex flex-col" data-testid="student-dashboard">
-      {/* Top bar */}
-      <header className="sticky top-0 z-50 bg-white/80 backdrop-blur-xl border-b border-slate-200">
+      {/* Top bar - softer */}
+      <header className="sticky top-0 z-50 bg-white/90 backdrop-blur-xl border-b border-slate-100">
         <div className="max-w-4xl mx-auto px-4 py-3 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center">
-              <Target className="w-4 h-4 text-primary" />
-            </div>
+          <div className="flex items-center gap-2.5">
+            <NoriSmall size={30} />
             <div>
               <p className="font-heading font-semibold text-sm text-heading">Grand Oral CMDE</p>
-              <p className="text-xs text-muted">{user?.first_name} {user?.last_name}</p>
+              <p className="text-xs text-slate-400">{user?.first_name} {user?.last_name}</p>
             </div>
           </div>
           <div className="flex items-center gap-3">
-            <span className="text-xs font-semibold text-primary bg-primary/10 px-3 py-1 rounded-full" data-testid="progress-percent">
-              {progressPercent}%
-            </span>
-            <button onClick={logout} className="text-muted hover:text-heading transition-colors" data-testid="logout-btn">
+            <div className="flex items-center gap-2 text-xs text-slate-400">
+              <div className="w-16 h-1.5 rounded-full bg-slate-100 overflow-hidden">
+                <div className="h-full rounded-full bg-indigo-400 transition-all duration-500" style={{ width: `${progressPercent}%` }} />
+              </div>
+              <span className="font-medium text-indigo-500" data-testid="progress-percent">{progressPercent}%</span>
+            </div>
+            <button onClick={logout} className="text-slate-400 hover:text-slate-600 transition-colors" data-testid="logout-btn">
               <LogOut className="w-4 h-4" />
             </button>
           </div>
         </div>
-        <div className="max-w-4xl mx-auto px-4 pb-2">
-          <Progress value={progressPercent} className="h-2 bg-slate-100" data-testid="progress-bar" />
-        </div>
       </header>
 
-      {/* Milestones */}
-      <div className="bg-white border-b border-slate-100">
-        <div className="max-w-4xl mx-auto px-4 py-2 flex gap-3 overflow-x-auto">
+      {/* Milestones - softer */}
+      <div className="bg-white/60 border-b border-slate-50">
+        <div className="max-w-4xl mx-auto px-4 py-2 flex gap-2.5 overflow-x-auto">
           {MILESTONES.map(m => {
             const done = getMilestoneStatus(m);
             return (
               <div key={m.id} data-testid={`milestone-${m.id}`}
-                className={`flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-full shrink-0 ${done ? "bg-success/10 text-success" : "bg-slate-100 text-muted"}`}>
-                {done ? <CheckCircle2 className="w-3.5 h-3.5" /> : <Clock className="w-3.5 h-3.5" />}
+                className={`flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-full shrink-0 transition-colors ${done ? "bg-emerald-50 text-emerald-600" : "bg-slate-50 text-slate-400"}`}>
+                {done ? <CheckCircle2 className="w-3 h-3" /> : <Clock className="w-3 h-3" />}
                 <span className="font-medium">{m.label}</span>
-                <span className="opacity-60">({m.deadline})</span>
+                <span className="opacity-50">({m.deadline})</span>
               </div>
             );
           })}
@@ -188,13 +274,15 @@ export default function StudentPage() {
 
       {/* Main */}
       <main className="flex-1 max-w-3xl mx-auto w-full px-4 py-8">
-        <div className="mb-6 flex items-center justify-between">
-          <span className="inline-flex items-center text-xs font-bold uppercase tracking-widest px-3 py-1 rounded-full"
-            style={{ backgroundColor: `${currentBloc?.color}15`, color: currentBloc?.color }}>
-            Bloc {screen.bloc} - {currentBloc?.label}
-          </span>
-          <span className="text-xs text-muted">Écran {currentStep + 1}/{totalScreens}</span>
-        </div>
+        {/* Bloc indicator - only show after bloc 0 */}
+        {screen.bloc > 0 && (
+          <div className="mb-6 flex items-center justify-between">
+            <span className="inline-flex items-center text-xs font-bold uppercase tracking-widest px-3 py-1 rounded-full"
+              style={{ backgroundColor: `${currentBloc?.color}12`, color: currentBloc?.color }}>
+              {currentBloc?.label}
+            </span>
+          </div>
+        )}
 
         {/* Princia transition card */}
         {screen.isPrinciaTransition ? (
@@ -252,18 +340,20 @@ export default function StudentPage() {
 
         {/* Navigation */}
         <div className="flex items-center justify-between">
-          <Button data-testid="prev-btn" variant="outline" onClick={goPrev} disabled={currentStep === 0}
-            className="rounded-full px-6 border-slate-200">
-            <ChevronLeft className="w-4 h-4 mr-1" /> Précédent
-          </Button>
+          {currentStep > 1 ? (
+            <Button data-testid="prev-btn" variant="ghost" onClick={goPrev}
+              className="rounded-full px-5 text-slate-400 hover:text-slate-600 hover:bg-slate-100">
+              <ChevronLeft className="w-4 h-4 mr-1" /> Retour
+            </Button>
+          ) : <div />}
           {currentStep < totalScreens - 1 ? (
             <Button data-testid="next-btn" onClick={goNext} disabled={saving}
-              className="rounded-full px-6 bg-primary hover:bg-primary-hover text-white">
-              {saving ? <Loader2 className="w-4 h-4 mr-1 animate-spin" /> : null}
-              Suivant <ChevronRight className="w-4 h-4 ml-1" />
+              className="rounded-full px-8 py-5 bg-gradient-to-r from-indigo-500 to-purple-500 hover:from-indigo-600 hover:to-purple-600 text-white shadow-md shadow-indigo-100 hover:shadow-lg">
+              {saving ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : null}
+              Continuer <ChevronRight className="w-4 h-4 ml-1" />
             </Button>
           ) : (
-            <div className="text-sm text-emerald-600 font-semibold flex items-center gap-2" data-testid="completed-msg">
+            <div className="text-sm text-emerald-600 font-semibold flex items-center gap-2 bg-emerald-50 px-5 py-3 rounded-full" data-testid="completed-msg">
               <CheckCircle2 className="w-5 h-5" /> Parcours terminé !
             </div>
           )}
@@ -297,7 +387,7 @@ function ScreenContent({ screen, responses, onSave, onPending, saving, buddyStud
   const props = { screen, saved, onSave, onPending, saving, responses, buddyStudents, buddyFeedbacks, userId, aiEvals };
 
   switch (screen.type) {
-    case "info": return null;
+    case "info": case "welcome": return null;
     case "checkbox": return <CheckboxScreen {...props} />;
     case "choice_slider": return <ChoiceSliderScreen {...props} />;
     case "slider": return <SingleSliderScreen {...props} />;

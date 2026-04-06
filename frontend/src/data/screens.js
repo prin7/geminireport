@@ -3,35 +3,43 @@ export const SCREENS = [
   {
     id: "ACCUEIL_BIENVENUE",
     bloc: 0, theme: "Accueil",
-    title: "Bienvenue dans ton parcours Grand Oral CMDE",
+    title: "Voyons où vous en êtes pour le Grand Oral",
     content: [
-      "Aujourd'hui, tu vas faire un vrai check-up de ton niveau pour la certification Chargé de Marketing Digital & E-commerce (CMDE).",
-      "L'objectif : voir si tu es prêt(e) pour la soutenance finale (30 min de présentation B1/B2/B3 + 30 min d'échanges avec un jury de pros).",
-      "Ce n'est pas noté. Sois honnête, c'est fait pour toi et pour que je puisse te coacher cet après-midi."
+      "Ce parcours d'auto-évaluation vous aide à faire le point avant la soutenance finale.",
+      "En quelques minutes, vous pourrez repérer ce que vous maîtrisez déjà, ce qu'il faut encore renforcer, et votre axe prioritaire de progression."
     ],
-    type: "info", responseType: null
+    type: "welcome", responseType: null,
+    isWelcome: true,
+    reassurance: "Le but est de vous aider à vous situer de façon claire et honnête, pour mieux vous préparer.",
+    noriMessage: "Bonjour, moi c'est Nori ! Je vous accompagne tout au long de ce parcours.",
+    ctaText: "Commencer mon check-up",
+    miniCards: [
+      { icon: "check", title: "Ce que vous maîtrisez déjà", color: "#10B981" },
+      { icon: "target", title: "Ce qu'il faut encore renforcer", color: "#F59E0B" },
+      { icon: "compass", title: "Votre axe prioritaire", color: "#6366F1" }
+    ]
   },
   {
     id: "REGLES_JALONS",
     bloc: 0, theme: "Accueil",
-    title: "Les jalons de ta matinée",
+    title: "Les jalons de votre matinée",
     content: [
-      "Pour t'aider à avancer, tu as 4 jalons à respecter :",
-      "Avant 9h30 : avoir enregistré ta Vidéo 1 (stratégie, persona/parcours OU cycle Conquête/Conversion/Rétention).",
-      "Avant 10h10 : avoir fini les questions du Bloc 1 et enregistré ta Vidéo 2 (campagne 360 OU UX/UI).",
-      "Avant 11h15 : avoir enregistré ta Vidéo 3 (KPIs, analyse, outils collaboratifs ou RSE).",
-      "Avant 12h10 : avoir complété ton radar de synthèse et choisi 1 axe prioritaire pour l'atelier de l'après-midi."
+      "Pour vous aider à avancer, vous avez 4 jalons à respecter :",
+      "Avant 9h30 : avoir enregistré votre Vidéo 1.",
+      "Avant 10h10 : avoir fini les questions du Bloc 1 et enregistré votre Vidéo 2.",
+      "Avant 11h15 : avoir enregistré votre Vidéo 3.",
+      "Avant 12h10 : avoir complété votre radar de synthèse et choisi 1 axe prioritaire."
     ],
     type: "info", responseType: null
   },
   {
     id: "RULES_NO_CHATGPT",
     bloc: 0, theme: "Accueil",
-    title: "Important : pas de ChatGPT",
+    title: "Un parcours avec vos mots",
     content: [
-      "Ici, le but est de comprendre ta réflexion et tes mots, pas ceux d'un chatbot.",
-      "Tu as le droit de ne pas tout savoir, tu as le droit d'être approximatif : ce n'est pas noté.",
-      "Tes réponses serviront à te faire progresser pour le Grand Oral et la soutenance finale, pas à te piéger."
+      "Ici, l'objectif est de comprendre votre réflexion et vos mots, pas ceux d'un chatbot.",
+      "Vous avez le droit de ne pas tout savoir, vous avez le droit d'être approximatif(ve).",
+      "Vos réponses serviront à vous faire progresser pour le Grand Oral et la soutenance finale."
     ],
     type: "checkbox", responseType: "checkbox",
     checkboxLabel: "Je m'engage à répondre avec mes mots, sans utiliser ChatGPT ou une autre IA."

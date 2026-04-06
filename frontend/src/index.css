@@ -117,10 +117,21 @@
 
 /* Animations */
 @keyframes fadeInUp {
-  from { opacity: 0; transform: translateY(20px); }
+  from { opacity: 0; transform: translateY(24px); }
   to { opacity: 1; transform: translateY(0); }
 }
 
 .animate-fade-in-up {
-  animation: fadeInUp 0.4s ease-out;
+  animation: fadeInUp 0.6s ease-out both;
+}
+
+/* Nori bounce */
+@keyframes gentleBounce {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-4px); }
+}
+
+svg.animate-fade-in-up {
+  animation: fadeInUp 0.6s ease-out both, gentleBounce 3s ease-in-out infinite;
+  animation-delay: 0s, 1s;
 }
