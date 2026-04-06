@@ -12,6 +12,16 @@ Module d'e-learning d'auto-évaluation pour étudiants Bachelor 3 préparant la 
 
 ## What's Been Implemented
 
+### Iteration 6 - Vouvoiement complet (06/04/2026)
+- [x] Passage complet "tu/ton/ta/tes/te/toi" → "vous/votre/vos" dans TOUS les fichiers frontend :
+  - `screens.js` (34 écrans, messages de Princia, labels, titres)
+  - `StudentPage.js` (placeholders, messages d'erreur, labels buddy)
+  - `LoginPage.js` (titre, sous-titre, boutons, messages)
+  - `AdminPage.js` (message filtres)
+  - `VideoRecorder.js` (mode texte, upload, labels)
+  - `RadarSynthesis.js` (instruction de sélection)
+- [x] Vérification automatisée : aucun tutoiement restant
+
 ### Iteration 5 - UX Redesign complet
 - [x] Écran d'accueil repensé : chaleureux, engageant, avec Nori le panda
 - [x] Mascotte Nori (SVG) : bulle de dialogue, présente dans le header
@@ -35,5 +45,14 @@ Module d'e-learning d'auto-évaluation pour étudiants Bachelor 3 préparant la 
 - Résumé IA par étudiant pour Princia
 - Radar de synthèse + choix d'axe prioritaire
 - Admin dashboard avec filtres, détail par étudiant, export CSV
+
+## Backlog / Upcoming Tasks
+
+### P1 - Export Airtable
+- Implémenter un export CSV depuis le dashboard admin avec colonnes adaptées pour import Airtable
+- Format : student_id, first_name, last_name, bloc, theme, screen_id, type, value, timestamp
+
+### P2 - Robustesse transcription vidéo
+- Vérifier et renforcer le workflow upload/transcription Whisper
 
 ## Tests : 100% Backend, Frontend, Integration, UX

@@ -23,7 +23,7 @@ export default function LoginPage() {
   }, [mode]);
 
   const handleStudentLogin = async () => {
-    if (!selectedStudent) { setError("Sélectionne ton nom dans la liste."); return; }
+    if (!selectedStudent) { setError("Sélectionnez votre nom dans la liste."); return; }
     setLoading(true);
     setError("");
     try {
@@ -75,7 +75,7 @@ export default function LoginPage() {
               </div>
               <div className="text-left">
                 <p className="font-heading font-semibold text-heading text-lg">Je suis étudiant(e)</p>
-                <p className="text-sm text-muted">Choisis ton nom dans la liste</p>
+                <p className="text-sm text-muted">Choisissez votre nom dans la liste</p>
               </div>
               <ArrowRight className="w-5 h-5 text-muted ml-auto" />
             </button>
@@ -110,8 +110,8 @@ export default function LoginPage() {
               <div className="inline-flex items-center justify-center w-12 h-12 rounded-xl bg-primary/10 mb-3">
                 <GraduationCap className="w-6 h-6 text-primary" />
               </div>
-              <h2 className="font-heading text-2xl font-bold text-heading">Choisis ton nom</h2>
-              <p className="text-sm text-muted mt-1">Sélectionne-toi dans la liste pour commencer</p>
+              <h2 className="font-heading text-2xl font-bold text-heading">Choisissez votre nom</h2>
+              <p className="text-sm text-muted mt-1">Sélectionnez-vous dans la liste pour commencer</p>
             </div>
 
             {/* Search */}
@@ -164,7 +164,7 @@ export default function LoginPage() {
             )}
             <Button data-testid="student-login-btn" onClick={handleStudentLogin} disabled={!selectedStudent || loading}
               className="w-full rounded-full bg-primary hover:bg-primary-hover text-white py-6 text-base font-semibold mt-4">
-              {loading ? "Connexion..." : selectedStudent ? `C'est parti, ${selectedStudent.first_name} !` : "Sélectionne ton nom"}
+              {loading ? "Connexion..." : selectedStudent ? `C'est parti, ${selectedStudent.first_name} !` : "Sélectionnez votre nom"}
             </Button>
           </div>
         </div>

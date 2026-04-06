@@ -312,7 +312,7 @@ export default function AdminPage() {
               <div className="max-h-[500px] overflow-y-auto">
                 {filteredResponses.length === 0 ? (
                   <p className="p-6 text-center text-muted text-sm">
-                    {selectedStudent ? "Aucune réponse pour cet étudiant avec ces filtres" : "Sélectionne un étudiant ou ajuste les filtres"}
+                    {selectedStudent ? "Aucune réponse pour cet étudiant avec ces filtres" : "Sélectionnez un étudiant ou ajustez les filtres"}
                   </p>
                 ) : (
                   filteredResponses.map((r, i) => {

@@ -80,7 +80,7 @@ export default function RadarSynthesis({ screen, responses, saved, onSave, savin
       {/* Choice */}
       <div>
         <p className="text-sm font-medium text-heading mb-3">
-          Choisis l'axe où tu te sens le plus fragile :
+          Choisissez l'axe où vous vous sentez le plus fragile :
         </p>
         <div className="space-y-2">
           {screen.choices.map((c) => (

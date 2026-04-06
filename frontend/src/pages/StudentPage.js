@@ -296,7 +296,7 @@ export default function StudentPage() {
             {screen.antiChatgptReminder && (
               <div className="flex items-center gap-2 text-xs text-slate-500 mt-3 bg-slate-50 px-3 py-2 rounded-lg">
                 <AlertTriangle className="w-3.5 h-3.5 text-red-400 shrink-0" />
-                {screen.reminderText || "Tes mots à toi, pas ceux d'un chatbot."}
+                {screen.reminderText || "Vos mots à vous, pas ceux d'un chatbot."}
               </div>
             )}
             <div className="mt-6">
@@ -576,7 +576,7 @@ function MultiTextScreen({ screen, saved, onPending }) {
           <div className="relative">
             <Textarea data-testid={`text-${q.key}`} value={values[q.key]}
               onChange={e => setValues(prev => ({ ...prev, [q.key]: e.target.value.slice(0, q.charLimit) }))}
-              placeholder="Ta réponse..." className="min-h-[80px] rounded-xl bg-slate-50 border-slate-200 resize-none" maxLength={q.charLimit} />
+              placeholder="Votre réponse..." className="min-h-[80px] rounded-xl bg-slate-50 border-slate-200 resize-none" maxLength={q.charLimit} />
             <span className={`absolute bottom-2 right-3 text-xs ${(values[q.key]?.length || 0) >= q.charLimit ? 'text-red-500 font-semibold' : 'text-slate-400'}`}>
               {values[q.key]?.length || 0}/{q.charLimit}
             </span>
@@ -627,7 +627,7 @@ function KpiExerciseScreen({ screen, saved, onPending }) {
           <div className="relative">
             <Textarea data-testid={`text-${q.key}`} value={values[q.key]}
               onChange={e => setValues(prev => ({ ...prev, [q.key]: e.target.value.slice(0, q.charLimit) }))}
-              placeholder="Ta réponse..." className="min-h-[70px] rounded-xl bg-slate-50 border-slate-200 resize-none" maxLength={q.charLimit} />
+              placeholder="Votre réponse..." className="min-h-[70px] rounded-xl bg-slate-50 border-slate-200 resize-none" maxLength={q.charLimit} />
             <span className={`absolute bottom-2 right-3 text-xs ${(values[q.key]?.length || 0) >= q.charLimit ? 'text-red-500 font-semibold' : 'text-slate-400'}`}>
               {values[q.key]?.length || 0}/{q.charLimit}
             </span>
@@ -671,7 +671,7 @@ function SliderTextScreen({ screen, saved, onPending }) {
         <p className="text-sm font-medium text-heading mb-2">{screen.textLabel}</p>
         <div className="relative">
           <Textarea data-testid="text-input" value={text} onChange={e => setText(e.target.value.slice(0, charLimit))}
-            placeholder="Écris ta réponse ici..." className="min-h-[100px] rounded-xl bg-slate-50 border-slate-200 resize-none" maxLength={charLimit} />
+            placeholder="Écrivez votre réponse ici..." className="min-h-[100px] rounded-xl bg-slate-50 border-slate-200 resize-none" maxLength={charLimit} />
           <span className={`absolute bottom-2 right-3 text-xs ${text.length >= charLimit ? 'text-red-500 font-semibold' : 'text-slate-400'}`}>
             {text.length}/{charLimit}
           </span>
@@ -688,7 +688,7 @@ function VideoSelectScreen({ screen, responses, saved, onSave, saving }) {
   return (
     <div className="space-y-4">
       {videoScreens.length === 0 ? (
-        <p className="text-muted text-sm">Tu n'as pas encore enregistré de vidéo. Reviens après en avoir fait une !</p>
+        <p className="text-muted text-sm">Vous n'avez pas encore enregistré de vidéo. Revenez après en avoir fait une !</p>
       ) : (
         <div className="space-y-2">
           {videoScreens.map(vs => (
@@ -742,7 +742,7 @@ function BuddyFeedbackScreen({ screen, buddyStudents, onSave, saving, userId }) 
   return (
     <div className="space-y-6">
       <div>
-        <p className="text-sm font-medium text-heading mb-2">Choisis ton buddy :</p>
+        <p className="text-sm font-medium text-heading mb-2">Choisissez votre buddy :</p>
         <div className="flex flex-wrap gap-2">
           {buddyStudents.map(s => (
             <button key={s.id} data-testid={`buddy-${s.id}`} onClick={() => setSelectedBuddy(s.id)}

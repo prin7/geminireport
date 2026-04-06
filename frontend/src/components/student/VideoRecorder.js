@@ -161,7 +161,7 @@ export default function VideoRecorder({ screenId, bloc, theme, saved, onSave, on
               <Upload className="w-5 h-5 text-primary" />
             </div>
             <span className="text-sm font-medium text-heading">Uploader</span>
-            <span className="text-xs text-muted">Depuis ton appareil</span>
+            <span className="text-xs text-muted">Depuis votre appareil</span>
           </button>
           {allowText && (
             <button data-testid="video-text-mode" onClick={() => setMode("text")}
@@ -183,11 +183,11 @@ export default function VideoRecorder({ screenId, bloc, theme, saved, onSave, on
   if (mode === "text") {
     return (
       <div className="space-y-4" data-testid="video-text-panel">
-        <p className="text-sm text-muted">Tu préfères écrire ? Pas de souci, développe ta réponse ci-dessous.</p>
+        <p className="text-sm text-muted">Vous préférez écrire ? Pas de souci, développez votre réponse ci-dessous.</p>
         <div className="relative">
           <Textarea data-testid="video-text-input" value={textValue}
             onChange={e => setTextValue(e.target.value.slice(0, textCharLimit))}
-            placeholder="Écris ta réponse détaillée ici..."
+            placeholder="Écrivez votre réponse détaillée ici..."
             className="min-h-[150px] rounded-xl bg-slate-50 border-slate-200 resize-none" maxLength={textCharLimit} />
           <span className={`absolute bottom-2 right-3 text-xs ${textValue.length >= textCharLimit ? 'text-red-500 font-semibold' : 'text-slate-400'}`}>
             {textValue.length}/{textCharLimit}
@@ -212,7 +212,7 @@ export default function VideoRecorder({ screenId, bloc, theme, saved, onSave, on
         <div onClick={() => fileInputRef.current?.click()}
           className="border-2 border-dashed border-slate-300 rounded-xl p-8 text-center cursor-pointer hover:border-primary hover:bg-indigo-50 transition-all">
           <Upload className="w-10 h-10 text-slate-400 mx-auto mb-3" />
-          <p className="text-sm font-medium text-heading">Clique ici pour choisir ta vidéo</p>
+          <p className="text-sm font-medium text-heading">Cliquez ici pour choisir votre vidéo</p>
           <p className="text-xs text-muted mt-1">Max {videoDuration} secondes, formats : MP4, WebM, MOV</p>
         </div>
         {uploading && <p className="text-primary text-sm text-center animate-pulse">Upload en cours...</p>}
