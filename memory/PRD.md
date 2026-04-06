@@ -1,53 +1,39 @@
 # PRD - Module d'auto-évaluation Grand Oral CMDE
 
 ## Problem Statement
-Module d'e-learning d'auto-évaluation pour étudiants Bachelor 3 préparant la certification CMDE (blocs B1-RS, B2-PCMD, B3-RAPO + soutenance finale).
+Module d'e-learning d'auto-évaluation pour étudiants Bachelor 3 préparant la certification CMDE.
 
 ## Architecture
-- **Backend**: FastAPI + MongoDB (cmde_elearning)
+- **Backend**: FastAPI + MongoDB
 - **Frontend**: React + Tailwind + Shadcn UI + Recharts
-- **Auth**: JWT tokens, students login par sélection dans la liste, admin avec mot de passe
-- **Video**: Upload fichier + enregistrement webcam + alternative texte (600-800 chars)
-- **AI**: Gemini 3 Flash (évaluation + résumés étudiants) + Whisper (transcription vidéo)
-- **Export**: CSV téléchargeable avec tags IA
-
-## User Personas
-1. **20 Étudiants CMDE B3** - Parcours pas à pas, auto-évaluation, vidéos, feedback buddy
-2. **Princia (Formatrice/Admin)** - Tableau de bord, résumés IA, filtres, export CSV
+- **Auth**: JWT, students login par sélection dropdown, admin avec mot de passe
+- **AI**: Gemini 3 Flash (évaluation + résumés) + Whisper (transcription vidéo)
+- **Mascotte**: Nori le panda (SVG), guide du parcours
 
 ## What's Been Implemented
 
-### Iteration 1 - MVP
-- Connexion étudiant + admin, 25 écrans, barre de progression + jalons
-- Enregistrement vidéo webcam + upload, radar de synthèse
-- Tableau de bord admin avec filtres et export CSV
+### Iteration 5 - UX Redesign complet
+- [x] Écran d'accueil repensé : chaleureux, engageant, avec Nori le panda
+- [x] Mascotte Nori (SVG) : bulle de dialogue, présente dans le header
+- [x] 3 mini-cartes visuelles : maîtrisé / à renforcer / axe prioritaire
+- [x] CTA "Commencer mon check-up" (pas "Suivant")
+- [x] Bouton "Retour" masqué sur les premiers écrans
+- [x] Header allégé : barre fine de progression + %, Nori mini
+- [x] Plus de "Écran 1/34" - progression douce et non intimidante
+- [x] Vouvoiement sur les écrans d'accueil
+- [x] Design plus doux : gradient subtil, ombres légères, arrondis
+- [x] Navigation "Continuer" avec gradient violet
 
-### Iteration 2 - Améliorations
-- Auto-save sur "Suivant", 3 options vidéo (120s), messages Princia dynamiques
-- Transitions entre blocs, exercice KPI avec tableau, analyse UX multi-texte
-- IA Gemini 3 Flash + Whisper (évaluation + transcription)
+### Fonctionnalités principales (itérations 1-4)
+- 20 étudiants CMDE B3 pré-enregistrés (login dropdown)
+- 34 écrans (6 blocs) avec sliders, textes, vidéos, buddy feedback
+- Messages dynamiques de Princia sur chaque slider
+- Transitions "Parenthèse de Princia" entre blocs
+- 3 options vidéo : enregistrer (120s), uploader, écrire
+- IA Gemini : évaluation automatique des réponses texte
+- IA Whisper : transcription vidéo
+- Résumé IA par étudiant pour Princia
+- Radar de synthèse + choix d'axe prioritaire
+- Admin dashboard avec filtres, détail par étudiant, export CSV
 
-### Iteration 3 - Résumé IA étudiant
-- Bouton "Générer le résumé IA" dans le détail admin
-- Profil structuré : profil_global, points_forts, axes_fragiles, conseil_atelier, note_jury, score_pret
-- Card gradient avec score de préparation coloré
-
-### Iteration 4 - Liste étudiants + UX
-- 20 étudiants pré-enregistrés en BDD
-- Login par sélection dans la liste (pas de saisie, pas de mot de passe)
-- Barre de recherche pour filtrer les noms
-- Nettoyage des comptes de test
-- Session persistante via JWT + localStorage
-- Tests : Backend 100%, Frontend 100%, Integration 100%
-
-## Prioritized Backlog
-
-### P1 (Next)
-- Afficher les feedbacks buddy reçus côté étudiant
-- Notifications temps réel des jalons dépassés
-- Intégration directe Airtable (API)
-
-### P2 (Future)
-- Analytics avancés admin (graphiques par thème)
-- Export PDF individuel par étudiant
-- Mode hors-ligne pour les vidéos
+## Tests : 100% Backend, Frontend, Integration, UX
